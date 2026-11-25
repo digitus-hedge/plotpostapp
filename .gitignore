@@ -1,27 +1,28 @@
-
-# Environment secrets
+# Secrets
 .env
 .env.*
 !.env.example
 
-# Dependencies and build files
+# Dependencies
 node_modules/
-build/
 .dart_tool/
+
+# Build files
+build/
 .idea/
 .vscode/
 android/.gradle/
 
-# Firebase local files
+# Firebase
 .firebase/
 
 # Archives
 *.zip
 
-# Operating system files
-.DS_Store
-Thumbs.db
-# Old duplicate project copies
+# Old duplicate projects
 /plotpost/
 /plotpost_backend/
 
+# OS files
+.DS_Store
+Thumbs.db
