@@ -1,16 +1,22 @@
-# Secrets
+# Environment files
 .env
 .env.*
 !.env.example
 
 # Dependencies
 node_modules/
-.dart_tool/
 
-# Build files
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
 build/
+
+# IDE
 .idea/
 .vscode/
+
+# Android
 android/.gradle/
 
 # Firebase
@@ -19,10 +25,6 @@ android/.gradle/
 # Archives
 *.zip
 
-# Old duplicate projects
-/plotpost/
-/plotpost_backend/
-
-# OS files
+# System files
 .DS_Store
 Thumbs.db
