@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "584298450310",
+    "project_id": "plotpostapp",
+    "storage_bucket": "plotpostapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:584298450310:android:9e10936ed9be37e3b57007",
+        "android_client_info": {
+          "package_name": "com.example.plotpost"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD05MmSw3peO3CpWTSBelE9GmHUlhbvGDw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
