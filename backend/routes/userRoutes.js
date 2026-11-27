@@ -15,6 +15,8 @@ const {
   importSavedPosts,
   getPublicProfile,
   getPublicPosts,
+  saveUploadedProfilePhoto,
+  removeProfilePhoto,
 } = require("../controllers/userController");
 const {
   followUser,
@@ -22,7 +24,7 @@ const {
   getFollowing,
   getSuggestedSellers,
 } = require("../controllers/followController");
-const { uploadAvatar } = require("../controllers/uploadController");
+const { avatarUpload } = require("../controllers/uploadController");
 // One photo per request, checked to really be a photo.
 const { oneImage } = require("../middleware/uploadMiddleware");
 
@@ -43,16 +45,9 @@ router.put(
   noOffensiveWords({ name: "name", bio: "bio", agency: "agency", profession: "role", location: "location" }),
   updateUserProfile
 );
-router.post("/profile/photo", protect, uploadLimiter, oneImage, uploadAvatar);
-router.delete("/profile/photo", protect, async (req, res) => {
-  try {
-    req.user.profileImage = "";
-    await req.user.save();
-    res.json({ success: true, message: "Profile photo removed." });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
+// Uploads the photo and saves it as your profile photo in one step.
+router.post("/profile/photo", protect, uploadLimiter, oneImage, avatarUpload(saveUploadedProfilePhoto));
+router.delete("/profile/photo", protect, removeProfilePhoto);
 
 // Terms of Use accepted ("Agree and continue").
 router.post("/accept-terms", protect, acceptTerms);

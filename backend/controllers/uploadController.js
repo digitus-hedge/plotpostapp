@@ -1,4 +1,5 @@
 const cloudinary = require("../config/cloudinary");
+const videoService = require("../services/videoService");
 
 const cloudinaryConfigured = () =>
   Boolean(
@@ -20,8 +21,9 @@ const sendToCloudinary = (buffer, folder, transformation) =>
     stream.end(buffer);
   });
 
-// Shared by both uploads: checks, upload, answer.
-const handleUpload = (folder, transformation, label) => async (req, res) => {
+// Shared by both uploads: checks, upload, answer. onUploaded(req, result),
+// if given, runs after the upload and its return value is added to the answer.
+const handleUpload = (folder, transformation, label, onUploaded) => async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -38,12 +40,14 @@ const handleUpload = (folder, transformation, label) => async (req, res) => {
     }
 
     const result = await sendToCloudinary(req.file.buffer, folder, transformation);
+    const extra = onUploaded ? await onUploaded(req, result) : {};
 
     return res.status(200).json({
       success: true,
       message: "Image uploaded successfully.",
       imageUrl: result.secure_url,
       publicId: result.public_id,
+      ...extra,
     });
   } catch (error) {
     console.error(`${label} upload error:`, error);
@@ -73,4 +77,27 @@ const uploadAvatar = handleUpload(
   "Profile photo"
 );
 
-module.exports = { uploadImage, uploadAvatar };
+// POST /api/upload/video/ticket
+// A signed ticket for sending one video (60 seconds at most) straight from
+// the phone to Cloudinary. The app posts the file to ticket.uploadUrl with
+// every field in ticket.fields, unchanged, then puts ticket.publicId on the
+// post as videoPublicId. See services/videoService.js.
+const videoUploadTicket = (req, res, next) => {
+  try {
+    const ticket = videoService.uploadTicket(req.user._id);
+    return res.status(200).json({ success: true, ticket });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// The same profile-photo upload, with a step that runs once it's in Cloudinary.
+const avatarUpload = (onUploaded) =>
+  handleUpload(
+    "plotpost/avatars",
+    [{ width: 400, height: 400, crop: "fill", gravity: "face" }, { quality: "auto" }],
+    "Profile photo",
+    onUploaded
+  );
+
+module.exports = { uploadImage, uploadAvatar, avatarUpload, videoUploadTicket };

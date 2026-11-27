@@ -1,4 +1,4 @@
-const User = require("../models/User");
+const { User } = require("../models");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const codeService = require("../services/codeService");
@@ -7,23 +7,20 @@ const googleAuthService = require("../services/googleAuthService");
 const { SUSPENDED_MESSAGE } = require("../middleware/authMiddleware");
 const notifications = require("../services/notificationService");
 
-// Generate JWT token. "v" is the account's tokenVersion: raising it (password
-// change or reset, "log out of all devices") ends every older login.
 const generateToken = (user) => {
   if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET is not configured");
   }
 
   return jwt.sign(
-    { id: user._id, v: user.tokenVersion || 0 },
+    { id: user.id, v: user.tokenVersion || 0 },
     process.env.JWT_SECRET,
     { expiresIn: "30d" }
   );
 };
 
-// The user details the app receives after login, sign-up, Google or reset.
 const userResponse = (user) => ({
-  id: user._id,
+  id: user.id,
   name: user.name,
   email: user.email,
   phone: user.phone || "",
@@ -33,7 +30,6 @@ const userResponse = (user) => ({
   isEmailVerified: Boolean(user.emailVerifiedAt),
 });
 
-// Suspended accounts never get a login (password, Google or reset).
 const loggedIn = (res, status, message, user, extra = {}) => {
   if (user.bannedAt) {
     return res.status(403).json({ success: false, banned: true, message: SUSPENDED_MESSAGE });
@@ -47,18 +43,12 @@ const loggedIn = (res, status, message, user, extra = {}) => {
   });
 };
 
-// Compared against when the email is unknown, so a wrong email takes as long
-// as a wrong password and can't be used to find out which emails exist.
 const DUMMY_HASH = bcrypt.hashSync("plotpost-timing-guard", 10);
 
-// Request bodies are already checked and cleaned by validators/authValidators.js.
-
-// ================= REGISTER =================
 const registerUser = async (req, res) => {
   const { name, email, password, acceptTerms } = req.body;
 
-  // Check if user already exists
-  const userExists = await User.findOne({ email });
+  const userExists = await User.findOne({ where: { email } });
   if (userExists) {
     return res.status(400).json({
       success: false,
@@ -66,10 +56,8 @@ const registerUser = async (req, res) => {
     });
   }
 
-  // Encrypt password
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  // Create user
   const user = await User.create({
     name,
     email,
@@ -77,18 +65,15 @@ const registerUser = async (req, res) => {
     termsAcceptedAt: acceptTerms === true ? new Date() : null,
   });
 
-  // A 6-digit code to confirm the email. If it can't be sent now, the
-  // account still works and "Send a new code" tries again.
   const verificationEmailSent = await sendVerification(user);
 
   return loggedIn(res, 201, "User registered successfully", user, { verificationEmailSent });
 };
 
-// Issues and emails a verification code. True when it was sent.
 const sendVerification = async (user) => {
   if (!emailService.canSend()) return false;
   try {
-    const withCode = await User.findById(user._id).select("+emailVerification");
+    const withCode = await User.findByPk(user.id);
     const code = codeService.issueVerifyCode(withCode);
     await withCode.save();
     await emailService.sendVerificationCode(withCode, code);
@@ -99,13 +84,11 @@ const sendVerification = async (user) => {
   }
 };
 
-// ================= LOGIN =================
 const loginUser = async (req, res) => {
   const { email, password } = req.body;
 
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ where: { email } });
 
-  // Google-only accounts have no password: same answer as a wrong password.
   const isPasswordCorrect = await bcrypt.compare(password, user?.password || DUMMY_HASH);
   if (!user || !user.password || !isPasswordCorrect) {
     return res.status(401).json({
@@ -117,19 +100,15 @@ const loginUser = async (req, res) => {
   return loggedIn(res, 200, "Login successful", user);
 };
 
-// ================= CONTINUE WITH GOOGLE =================
-// The app signs in with Google and sends the ID token. We check it with
-// Google, then log in the matching account or create a new one.
 const googleSignIn = async (req, res) => {
   const google = await googleAuthService.verifyGoogleIdToken(req.body.idToken);
 
-  let user = await User.findOne({ googleId: google.googleId });
+  let user = await User.findOne({ where: { googleId: google.googleId } });
   let isNewUser = false;
 
   if (!user) {
-    const sameEmail = await User.findOne({ email: google.email });
+    const sameEmail = await User.findOne({ where: { email: google.email } });
     if (sameEmail) {
-      // Only link when Google has confirmed this person owns the email.
       if (!google.emailVerified) {
         return res.status(409).json({
           success: false,
@@ -139,7 +118,6 @@ const googleSignIn = async (req, res) => {
       user = sameEmail;
       user.googleId = google.googleId;
       if (!user.profileImage && google.picture) user.profileImage = google.picture;
-      // Google has confirmed the email.
       if (!user.emailVerifiedAt) user.emailVerifiedAt = new Date();
       await user.save();
     } else {
@@ -160,9 +138,6 @@ const googleSignIn = async (req, res) => {
   return loggedIn(res, isNewUser ? 201 : 200, "Login successful", user, { isNewUser });
 };
 
-// ================= FORGOT PASSWORD =================
-// Emails a 6-digit code. The answer is the same whether or not the email has
-// an account, so this can't be used to find out who is registered.
 const RESET_SENT_MESSAGE = "If an account exists for that email, we've sent a 6-digit code to it.";
 
 const forgotPassword = async (req, res) => {
@@ -173,14 +148,13 @@ const forgotPassword = async (req, res) => {
     });
   }
 
-  const user = await User.findOne({ email: req.body.email }).select("+passwordReset");
+  const user = await User.findOne({ where: { email: req.body.email } });
   if (user) {
     try {
       const code = codeService.issueResetCode(user);
       await user.save();
       await emailService.sendPasswordResetCode(user, code);
     } catch (error) {
-      // A cooldown or a mail failure must not reveal that the account exists.
       if (!(error instanceof codeService.CodeError) && process.env.NODE_ENV !== "test") {
         console.warn("Password reset email failed:", error.message);
       }
@@ -190,36 +164,27 @@ const forgotPassword = async (req, res) => {
   return res.status(200).json({ success: true, message: RESET_SENT_MESSAGE });
 };
 
-// ================= RESET PASSWORD =================
-// Checks the emailed code, sets the new password and logs the user in.
 const resetPassword = async (req, res) => {
   const { email, code, newPassword } = req.body;
 
-  const user = await User.findOne({ email }).select("+passwordReset");
+  const user = await User.findOne({ where: { email } });
   if (!user) {
     return res.status(400).json({ success: false, message: codeService.INVALID_CODE });
   }
 
   await codeService.checkResetCode(user, code);
   user.password = await bcrypt.hash(newPassword, 10);
-  // The code reached their inbox, so the email is confirmed too.
   if (!user.emailVerifiedAt) user.emailVerifiedAt = new Date();
-  // Log out every other phone; this one gets a fresh login below.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
-  // Phones stop getting alerts until they log in again.
-  await notifications.sessionsEnded(user._id);
+  await notifications.sessionsEnded(user.id);
 
   return loggedIn(res, 200, "Your password has been reset.", user);
 };
 
-// ================= CHANGE PASSWORD =================
-// Logged in: current password + new password. Other phones are logged out;
-// this one gets a fresh login. Google-only accounts set a password with
-// Forgot Password instead (that proves they own the email).
 const changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  const user = await User.findById(req.user._id);
+  const user = await User.findByPk(req.user.id);
 
   if (!user.password) {
     return res.status(400).json({
@@ -238,17 +203,13 @@ const changePassword = async (req, res) => {
   user.password = await bcrypt.hash(newPassword, 10);
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
-  // Every phone stops getting alerts; this one signs up again with its new login.
-  await notifications.sessionsEnded(user._id);
+  await notifications.sessionsEnded(user.id);
 
   return loggedIn(res, 200, "Password changed. You've been logged out on other devices.", user);
 };
 
-// ================= VERIFY EMAIL =================
-// Logged in: the 6-digit code from the sign-up email (or a resent one).
-// 5 wrong tries end the code; it expires after 15 minutes.
 const verifyEmail = async (req, res) => {
-  const user = await User.findById(req.user._id).select("+emailVerification");
+  const user = await User.findByPk(req.user.id);
   if (user.emailVerifiedAt) {
     return res.status(200).json({ success: true, message: "Your email is already verified.", user: userResponse(user) });
   }
@@ -258,9 +219,8 @@ const verifyEmail = async (req, res) => {
   return res.status(200).json({ success: true, message: "Email verified. Thank you!", user: userResponse(user) });
 };
 
-// Logged in: email a new verification code (60 seconds between codes).
 const resendVerification = async (req, res) => {
-  const user = await User.findById(req.user._id).select("+emailVerification");
+  const user = await User.findByPk(req.user.id);
   if (user.emailVerifiedAt) {
     return res.status(400).json({ success: false, message: "Your email is already verified." });
   }
@@ -270,7 +230,7 @@ const resendVerification = async (req, res) => {
       message: "Verification emails aren't set up yet. Please try again later.",
     });
   }
-  const code = codeService.issueVerifyCode(user); // 429 within 60 seconds of the last one
+  const code = codeService.issueVerifyCode(user);
   await user.save();
   try {
     await emailService.sendVerificationCode(user, code);
@@ -281,13 +241,11 @@ const resendVerification = async (req, res) => {
   return res.status(200).json({ success: true, message: `We've sent a new 6-digit code to ${user.email}.` });
 };
 
-// ================= LOG OUT OF ALL DEVICES =================
-// Ends every login, then gives this phone a fresh one.
 const logoutAllDevices = async (req, res) => {
-  const user = await User.findById(req.user._id);
+  const user = await User.findByPk(req.user.id);
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
-  await notifications.sessionsEnded(user._id);
+  await notifications.sessionsEnded(user.id);
 
   return loggedIn(res, 200, "You've been logged out on all other devices.", user);
 };
@@ -302,6 +260,5 @@ module.exports = {
   logoutAllDevices,
   verifyEmail,
   resendVerification,
-  // Shared with the profile endpoints.
   generateToken,
 };

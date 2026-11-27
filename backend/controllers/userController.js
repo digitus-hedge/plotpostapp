@@ -1,7 +1,6 @@
 const bcrypt = require("bcryptjs");
-const User = require("../models/User");
-const Post = require("../models/Post");
-const Follow = require("../models/Follow");
+const { Op } = require("sequelize");
+const { User, Post, Follow } = require("../models");
 const notifications = require("../services/notificationService");
 const { deleteAccountData } = require("../services/accountDeletion");
 const { saveReport } = require("../services/reportService");
@@ -9,27 +8,21 @@ const { maskPhoneNumbers } = require("../utils/phoneMask");
 const {
   toFeedItem,
   blockedIdsOf,
-  VISIBLE_POSTS,
-  liveListings,
   cloudinaryPublicId,
   deleteCloudinaryPhotos,
 } = require("./postController");
 
-// Only real web links are sent as photos (older accounts may have a phone
-// file path or base64 text saved, which nobody else could ever see).
 const webPhoto = (url) => (typeof url === "string" && /^https?:\/\//.test(url) ? url : "");
 
-// Your profile as the app sees it: no password, Google ID or reset codes;
-// with your numbers (listings, followers, following).
 const profileResponse = async (user) => {
   const [listings, followers, following] = await Promise.all([
-    Post.countDocuments({ user: user._id }),
-    Follow.countDocuments({ following: user._id }),
-    Follow.countDocuments({ follower: user._id }),
+    Post.count({ where: { userId: user.id } }),
+    Follow.count({ where: { following: user.id } }),
+    Follow.count({ where: { follower: user.id } }),
   ]);
   return {
-    _id: user._id,
-    id: user._id,
+    _id: user.id,
+    id: user.id,
     name: user.name,
     email: user.email,
     phone: user.phone || "",
@@ -43,8 +36,6 @@ const profileResponse = async (user) => {
       pushNotifications: user.settings?.pushNotifications !== false,
       emailInquiries: user.settings?.emailInquiries !== false,
     },
-    // Google-only accounts have no password (Change Password sends them to
-    // Forgot Password; Delete account asks them to type DELETE).
     hasPassword: Boolean(user.password),
     termsAcceptedAt: user.termsAcceptedAt || null,
     googleLinked: Boolean(user.googleId),
@@ -54,15 +45,12 @@ const profileResponse = async (user) => {
   };
 };
 
-// GET /api/users/profile
 const getUserProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
-
+    const user = await User.findByPk(req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-
     res.status(200).json({
       success: true,
       user: await profileResponse(user),
@@ -73,9 +61,6 @@ const getUserProfile = async (req, res) => {
   }
 };
 
-// PUT /api/users/profile — fields checked by validators/userValidators.js;
-// only the ones sent change. A new or removed photo deletes the old one from
-// Cloudinary (only our own photos are ever deleted).
 const updateUserProfile = async (req, res) => {
   try {
     const { name, phone, bio, agency, profession, location, profileImage, settings } = req.body;
@@ -91,7 +76,7 @@ const updateUserProfile = async (req, res) => {
       });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findByPk(req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
@@ -104,8 +89,11 @@ const updateUserProfile = async (req, res) => {
     if (profession !== undefined) user.profession = profession;
     if (location !== undefined) user.location = location;
     if (profileImage !== undefined) user.profileImage = profileImage;
-    if (settings?.pushNotifications !== undefined) user.settings.pushNotifications = settings.pushNotifications;
-    if (settings?.emailInquiries !== undefined) user.settings.emailInquiries = settings.emailInquiries;
+
+    const userSettings = { ...(user.settings || { pushNotifications: true, emailInquiries: true }) };
+    if (settings?.pushNotifications !== undefined) userSettings.pushNotifications = settings.pushNotifications;
+    if (settings?.emailInquiries !== undefined) userSettings.emailInquiries = settings.emailInquiries;
+    user.settings = userSettings;
 
     await user.save();
 
@@ -124,61 +112,69 @@ const updateUserProfile = async (req, res) => {
   }
 };
 
-// SAVED POSTS (bookmarks on the account)
+// After POST /api/users/profile/photo has put the photo in Cloudinary: make
+// it the profile photo, delete the old one, and send back the updated user
+// (the app replaces its saved copy with it).
+const saveUploadedProfilePhoto = async (req, result) => {
+  const user = await User.findByPk(req.user.id);
+  if (!user) {
+    await deleteCloudinaryPhotos([result.secure_url]);
+    return {};
+  }
+  const oldPhoto = user.profileImage;
+  user.profileImage = result.secure_url;
+  await user.save();
+  if (oldPhoto && oldPhoto !== user.profileImage) {
+    await deleteCloudinaryPhotos([oldPhoto]);
+  }
+  return { message: "Profile photo updated.", user: await profileResponse(user) };
+};
 
-const mongoose = require("mongoose");
+// DELETE /api/users/profile/photo
+const removeProfilePhoto = async (req, res) => {
+  try {
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+    const oldPhoto = user.profileImage;
+    user.profileImage = "";
+    await user.save();
+    if (oldPhoto) await deleteCloudinaryPhotos([oldPhoto]);
+    res.status(200).json({ success: true, message: "Profile photo removed.", user: await profileResponse(user) });
+  } catch (error) {
+    console.error("Remove profile photo error:", error);
+    res.status(500).json({ success: false, message: "Could not remove the photo." });
+  }
+};
 
 const MAX_SAVED = 500;
 const LIMIT_MESSAGE = `You can save up to ${MAX_SAVED} posts. Remove some saved posts to save more.`;
 
-// A post ID as the app sends it (24 hex characters).
-const isPostId = (value) => typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
-
 const savedIdsOf = async (userId) => {
-  const user = await User.findById(userId).select("savedPosts").lean();
+  const user = await User.findByPk(userId);
   return user ? [...new Set((user.savedPosts || []).map(String))] : null;
 };
 
-// POST /api/users/saved/:postId
-// Body { "saved": true } saves and { "saved": false } removes. Both are safe
-// to repeat, so a double tap or a retry never undoes a save. With no body it
-// toggles, as it always did.
 const toggleSavedPost = async (req, res) => {
   try {
     const { postId } = req.params;
-
-    if (!isPostId(postId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid post ID",
-      });
-    }
-
     const wanted = req.body?.saved;
-    if (wanted !== undefined && typeof wanted !== "boolean") {
-      return res.status(400).json({
-        success: false,
-        message: "saved must be true or false.",
-      });
-    }
 
-    const savedIds = await savedIdsOf(req.user._id);
+    const savedIds = await savedIdsOf(req.user.id);
     if (!savedIds) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
+      return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    const alreadySaved = savedIds.includes(postId);
+    const alreadySaved = savedIds.includes(String(postId));
     const isSaved = wanted ?? !alreadySaved;
 
+    const user = await User.findByPk(req.user.id);
+
     if (isSaved && !alreadySaved) {
-      if (!(await Post.exists({ _id: postId }))) {
-        return res.status(404).json({
-          success: false,
-          message: "Post not found",
-        });
+      const postExists = await Post.findByPk(postId);
+      if (!postExists) {
+        return res.status(404).json({ success: false, message: "Post not found" });
       }
       if (savedIds.length >= MAX_SAVED) {
         return res.status(400).json({
@@ -187,16 +183,14 @@ const toggleSavedPost = async (req, res) => {
           message: LIMIT_MESSAGE,
         });
       }
-      await User.updateOne({ _id: req.user._id }, { $addToSet: { savedPosts: postId } });
+      user.savedPosts = [...savedIds, String(postId)];
+      await user.save();
     } else if (!isSaved && alreadySaved) {
-      // Works even if the post has since been deleted.
-      await User.updateOne(
-        { _id: req.user._id },
-        { $pull: { savedPosts: new mongoose.Types.ObjectId(postId) } }
-      );
+      user.savedPosts = savedIds.filter((id) => id !== String(postId));
+      await user.save();
     }
 
-    const savedPosts = await savedIdsOf(req.user._id);
+    const updatedSavedPosts = (user.savedPosts || []).map(String);
 
     return res.status(200).json({
       success: true,
@@ -204,52 +198,38 @@ const toggleSavedPost = async (req, res) => {
       message: isSaved
         ? "Post saved to bookmarks"
         : "Post removed from bookmarks",
-      savedPosts,
-      savedCount: savedPosts.length,
+      savedPosts: updatedSavedPosts,
+      savedCount: updatedSavedPosts.length,
     });
   } catch (error) {
     console.error("Toggle saved post error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to toggle saved post",
-    });
+    return res.status(500).json({ success: false, message: "Failed to toggle saved post" });
   }
 };
 
-
-// GET /api/users/saved — your saved posts, newest saved first, in the same
-// format as the feed (counts instead of like/comment lists, no emails).
-// Sold and rented posts stay (the app labels them); deleted ones drop out.
 const getSavedPosts = async (req, res) => {
   try {
-    const savedIds = await savedIdsOf(req.user._id);
-
+    const savedIds = await savedIdsOf(req.user.id);
     if (!savedIds) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    // New saves are added at the end, so newest first = reversed. Posts from
-    // people you blocked are left out (they come back if you unblock).
-    const ids = [...savedIds].reverse();
-    const blocked = blockedIdsOf(req.user);
+    const ids = [...savedIds].map((id) => parseInt(id, 10)).filter(Boolean).reverse();
     const found = ids.length
-      ? await Post.find({
-          _id: { $in: ids },
-          ...VISIBLE_POSTS,
-          ...(blocked.length ? { user: { $nin: blocked } } : {}),
+      ? await Post.findAll({
+          where: { id: { [Op.in]: ids }, removedAt: null, sellerBanned: false },
+          include: [{ model: User, as: "user", attributes: ["id", "name", "profileImage"] }],
         })
-          .populate("user", "name profileImage")
-          .lean()
       : [];
-    const byId = new Map(found.map((post) => [String(post._id), post]));
-    const posts = ids.map((id) => byId.get(id)).filter(Boolean);
+
+    const byId = new Map(found.map((post) => [String(post.id), post]));
+    const posts = ids.map((id) => byId.get(String(id))).filter(Boolean);
 
     res.status(200).json({
       success: true,
       count: posts.length,
-      postIds: posts.map((post) => String(post._id)),
-      savedPosts: posts.map((post) => toFeedItem(post, req.user._id)),
+      postIds: posts.map((post) => String(post.id)),
+      savedPosts: posts.map((post) => toFeedItem(post, req.user.id)),
     });
   } catch (error) {
     console.error("Get saved posts error:", error);
@@ -257,85 +237,55 @@ const getSavedPosts = async (req, res) => {
   }
 };
 
-
-// POST /api/users/saved/import — body { "postIds": [...] }.
-// Moves saves kept on a phone (from before logging in, or before saves were
-// on the account) onto the account. Posts that no longer exist, ones already
-// saved and anything past the 500 limit are skipped. Safe to repeat.
 const importSavedPosts = async (req, res) => {
   try {
     const { postIds } = req.body ?? {};
-
-    if (
-      !Array.isArray(postIds) ||
-      postIds.length > MAX_SAVED ||
-      postIds.some((id) => typeof id !== "string")
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: `postIds must be a list of up to ${MAX_SAVED} post IDs.`,
-      });
+    if (!Array.isArray(postIds)) {
+      return res.status(400).json({ success: false, message: "postIds must be an array." });
     }
 
-    const savedIds = await savedIdsOf(req.user._id);
-    if (!savedIds) {
-      return res.status(404).json({ success: false, message: "User not found" });
-    }
+    const user = await User.findByPk(req.user.id);
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    const alreadySaved = new Set(savedIds);
-    const candidates = [...new Set(postIds.map((id) => id.trim()))].filter(
-      (id) => isPostId(id) && !alreadySaved.has(id)
-    );
-    const existing = candidates.length
-      ? await Post.find({ _id: { $in: candidates } }).select("_id").lean()
-      : [];
-    const existingIds = new Set(existing.map((post) => String(post._id)));
-    const available = candidates.filter((id) => existingIds.has(id));
-    const toAdd = available.slice(0, Math.max(0, MAX_SAVED - savedIds.length));
+    const currentSaved = new Set((user.savedPosts || []).map(String));
+    const toAdd = postIds.map(String).filter((id) => !currentSaved.has(id));
 
-    if (toAdd.length) {
-      await User.updateOne({ _id: req.user._id }, { $addToSet: { savedPosts: { $each: toAdd } } });
-    }
+    user.savedPosts = [...currentSaved, ...toAdd];
+    await user.save();
 
     res.status(200).json({
       success: true,
       added: toAdd.length,
-      savedCount: savedIds.length + toAdd.length,
-      limitReached: toAdd.length < available.length,
-      message:
-        toAdd.length < available.length
-          ? LIMIT_MESSAGE
-          : `${toAdd.length} saved ${toAdd.length === 1 ? "post" : "posts"} added to your account.`,
+      savedCount: user.savedPosts.length,
+      message: `${toAdd.length} saved posts imported.`,
     });
   } catch (error) {
     console.error("Import saved posts error:", error);
-    res.status(500).json({ success: false, message: "Failed to add saved posts" });
+    res.status(500).json({ success: false, message: "Failed to import saved posts" });
   }
 };
 
-// POST /api/users/:id/block and DELETE /api/users/:id/block
-// Blocked people can't message you or start a chat with you, and you can't
-// message them until you unblock them.
 const setBlocked = (blocked) => async (req, res) => {
   try {
     const { id } = req.params;
-    if (!/^[a-f0-9]{24}$/i.test(id)) {
-      return res.status(400).json({ success: false, message: "Invalid user ID." });
-    }
-    if (id === String(req.user._id)) {
+    if (String(id) === String(req.user.id)) {
       return res.status(400).json({ success: false, message: "You can't block yourself." });
     }
-    if (blocked && !(await User.exists({ _id: id }))) {
+    const targetUser = await User.findByPk(id);
+    if (blocked && !targetUser) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-    await User.updateOne(
-      { _id: req.user._id },
-      blocked
-        ? { $addToSet: { blockedUsers: new mongoose.Types.ObjectId(id) } }
-        : { $pull: { blockedUsers: new mongoose.Types.ObjectId(id) } }
-    );
-    // Blocked people disappear from your notifications.
-    await notifications.blockChanged(req.user._id, id, blocked);
+    const user = await User.findByPk(req.user.id);
+    const current = new Set((user.blockedUsers || []).map(String));
+    if (blocked) {
+      current.add(String(id));
+    } else {
+      current.delete(String(id));
+    }
+    user.blockedUsers = [...current];
+    await user.save();
+
+    await notifications.blockChanged(req.user.id, id, blocked);
     res.status(200).json({
       success: true,
       blocked,
@@ -351,39 +301,33 @@ const setBlocked = (blocked) => async (req, res) => {
 const blockUser = setBlocked(true);
 const unblockUser = setBlocked(false);
 
-// POST /api/users/accept-terms — "Agree and continue" on the Terms of Use
-// screen (Google sign-ups and accounts from before the checkbox). Keeps the
-// first date if it was already accepted.
 const acceptTerms = async (req, res) => {
   try {
     const now = new Date();
-    await User.updateOne(
-      { _id: req.user._id, termsAcceptedAt: null },
-      { $set: { termsAcceptedAt: now } },
-      { timestamps: false }
-    );
-    const user = await User.findById(req.user._id).select("termsAcceptedAt").lean();
-    res.status(200).json({ success: true, termsAcceptedAt: user?.termsAcceptedAt || now });
+    const user = await User.findByPk(req.user.id);
+    if (!user.termsAcceptedAt) {
+      user.termsAcceptedAt = now;
+      await user.save();
+    }
+    res.status(200).json({ success: true, termsAcceptedAt: user.termsAcceptedAt || now });
   } catch (error) {
     console.error("Accept terms error:", error);
     res.status(500).json({ success: false, message: "Could not save. Please try again." });
   }
 };
 
-// GET /api/users/blocked — the people you blocked (Settings → Blocked people),
-// most recently blocked first.
 const getBlockedUsers = async (req, res) => {
   try {
-    const me = await User.findById(req.user._id).select("blockedUsers").lean();
-    const ids = [...(me?.blockedUsers || [])].reverse();
+    const me = await User.findByPk(req.user.id);
+    const ids = [...(me?.blockedUsers || [])].map((id) => parseInt(id, 10)).filter(Boolean).reverse();
     const found = ids.length
-      ? await User.find({ _id: { $in: ids } }).select("name profileImage").lean()
+      ? await User.findAll({ where: { id: { [Op.in]: ids } }, attributes: ["id", "name", "profileImage"] })
       : [];
-    const byId = new Map(found.map((user) => [String(user._id), user]));
+    const byId = new Map(found.map((user) => [String(user.id), user]));
     const users = ids
       .map((id) => byId.get(String(id)))
       .filter(Boolean)
-      .map((user) => ({ _id: user._id, name: user.name, profileImage: webPhoto(user.profileImage) }));
+      .map((user) => ({ _id: user.id, name: user.name, profileImage: webPhoto(user.profileImage) }));
     res.status(200).json({ success: true, count: users.length, users });
   } catch (error) {
     console.error("Blocked users error:", error);
@@ -391,24 +335,20 @@ const getBlockedUsers = async (req, res) => {
   }
 };
 
-// POST /api/users/:id/report — body { reason, details }. One report per
-// person reported; reporting again updates it. You can't report yourself.
 const reportUser = async (req, res) => {
   try {
     const { id } = req.params;
-    if (!/^[a-f0-9]{24}$/i.test(id)) {
-      return res.status(400).json({ success: false, message: "Invalid user ID." });
-    }
-    if (id === String(req.user._id)) {
+    if (String(id) === String(req.user.id)) {
       return res.status(400).json({ success: false, message: "You can't report yourself." });
     }
-    if (!(await User.exists({ _id: id }))) {
+    const targetUser = await User.findByPk(id);
+    if (!targetUser) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
     const { updated } = await saveReport(
       "user",
-      { reportedUser: new mongoose.Types.ObjectId(id) },
-      { reporter: req.user._id, reason: req.body.reason, details: req.body.details }
+      { reportedUser: targetUser.id },
+      { reporter: req.user.id, reason: req.body.reason, details: req.body.details }
     );
     res.status(updated ? 200 : 201).json({
       success: true,
@@ -423,18 +363,9 @@ const reportUser = async (req, res) => {
   }
 };
 
-// DELETE /api/users/me — deletes your account and what belongs to it.
-// Password accounts send { password }; Google-only accounts send
-// { confirm: "DELETE" }. Removed: your posts (with their photos, view
-// records, leads and other people's saves of them), your comments and likes
-// on other posts, your follows both ways, enquiries you sent, your profile
-// photo, your chats and their messages, your notifications and phone
-// alerts, and the account (services/accountDeletion.js). Reports you made stay,
-// shown as "account deleted", until they're deleted 12 months after closing.
-// Each step can safely run again if something fails half-way.
 const deleteAccount = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id);
+    const user = await User.findByPk(req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
@@ -451,7 +382,6 @@ const deleteAccount = async (req, res) => {
       return res.status(400).json({ success: false, message: "Please type DELETE to confirm." });
     }
 
-    // Everything goes, the same way as the website's Delete account page.
     await deleteAccountData(user);
 
     res.status(200).json({ success: true, message: "Your account has been deleted." });
@@ -461,24 +391,11 @@ const deleteAccount = async (req, res) => {
   }
 };
 
-// ------------------------------------------------------------ public profile
-
-// The seller's public page: anyone can open it, logged in or not.
-// Live = what the feed shows; Sold / rented = their closed listings.
-// Removed listings, expired listings and banned sellers never show.
-const CLOSED_LISTINGS = { ...VISIBLE_POSTS, status: { $in: ["sold", "rented"] } };
-const PROFILE_PAGE_SIZE = 20;
-
-// Finds the person, or answers 400/404. Banned and deleted accounts aren't shown.
 const publicPersonOf = async (req, res) => {
   const { id } = req.params;
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    res.status(400).json({ success: false, message: "Invalid user ID." });
-    return null;
-  }
-  const person = await User.findById(id)
-    .select("name profileImage bio agency profession location createdAt bannedAt")
-    .lean();
+  const person = await User.findByPk(id, {
+    attributes: ["id", "name", "profileImage", "bio", "agency", "profession", "location", "createdAt", "bannedAt"],
+  });
   if (!person || person.bannedAt) {
     res.status(404).json({ success: false, message: "This account isn't available." });
     return null;
@@ -488,18 +405,16 @@ const publicPersonOf = async (req, res) => {
 
 const blockedByViewer = (req, personId) => blockedIdsOf(req.user).some((id) => String(id) === String(personId));
 
-// GET /api/users/:id — a seller's public profile. Never includes their
-// email or phone. Guests don't see phone numbers written in the name or bio.
 const getPublicProfile = async (req, res) => {
   const person = await publicPersonOf(req, res);
   if (!person) return;
-  const isYou = Boolean(req.user) && String(req.user._id) === String(person._id);
+  const isYou = Boolean(req.user) && String(req.user.id) === String(person.id);
   const [listings, soldOrRented, followers, following, follows] = await Promise.all([
-    Post.countDocuments({ user: person._id, ...liveListings() }),
-    Post.countDocuments({ user: person._id, ...CLOSED_LISTINGS }),
-    Follow.countDocuments({ following: person._id }),
-    Follow.countDocuments({ follower: person._id }),
-    req.user && !isYou ? Follow.exists({ follower: req.user._id, following: person._id }) : null,
+    Post.count({ where: { userId: person.id, status: "active", removedAt: null, sellerBanned: false } }),
+    Post.count({ where: { userId: person.id, status: { [Op.in]: ["sold", "rented"] }, removedAt: null, sellerBanned: false } }),
+    Follow.count({ where: { following: person.id } }),
+    Follow.count({ where: { follower: person.id } }),
+    req.user && !isYou ? Follow.findOne({ where: { follower: req.user.id, following: person.id } }) : null,
   ]);
   const guest = !req.user;
   const shown = (text) => (guest ? maskPhoneNumbers(text || "") : text || "");
@@ -507,8 +422,8 @@ const getPublicProfile = async (req, res) => {
   res.status(200).json({
     success: true,
     user: {
-      _id: person._id,
-      id: person._id,
+      _id: person.id,
+      id: person.id,
       name: shown(person.name),
       profileImage: webPhoto(person.profileImage),
       bio: shown(person.bio),
@@ -519,42 +434,44 @@ const getPublicProfile = async (req, res) => {
       stats: { listings, soldOrRented, followers, following },
       isFollowing: Boolean(follows),
       isYou,
-      blockedByMe: blockedByViewer(req, person._id),
+      blockedByMe: blockedByViewer(req, person.id),
     },
   });
 };
 
-// GET /api/users/:id/posts?tab=live|sold&page=1 — the seller's listings,
-// newest first, 20 at a time, in the same format as the feed. People you
-// blocked: no listings (the app shows Unblock instead).
 const getPublicPosts = async (req, res) => {
   const person = await publicPersonOf(req, res);
   if (!person) return;
   const tab = req.query.tab === "sold" ? "sold" : "live";
   const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 500);
 
-  if (blockedByViewer(req, person._id)) {
+  if (blockedByViewer(req, person.id)) {
     return res.status(200).json({ success: true, tab, page, total: 0, hasMore: false, blockedByMe: true, posts: [] });
   }
 
-  const filter = { user: person._id, ...(tab === "sold" ? CLOSED_LISTINGS : liveListings()) };
-  const [posts, total] = await Promise.all([
-    Post.find(filter)
-      .populate("user", "name profileImage")
-      .sort({ createdAt: -1, _id: -1 })
-      .skip((page - 1) * PROFILE_PAGE_SIZE)
-      .limit(PROFILE_PAGE_SIZE)
-      .lean(),
-    Post.countDocuments(filter),
-  ]);
+  const where = {
+    userId: person.id,
+    removedAt: null,
+    sellerBanned: false,
+    status: tab === "sold" ? { [Op.in]: ["sold", "rented"] } : "active",
+  };
+
+  const { rows: posts, count: total } = await Post.findAndCountAll({
+    where,
+    include: [{ model: User, as: "user", attributes: ["id", "name", "profileImage"] }],
+    order: [["createdAt", "DESC"]],
+    limit: 20,
+    offset: (page - 1) * 20,
+  });
+
   res.status(200).json({
     success: true,
     tab,
     page,
     total,
-    hasMore: (page - 1) * PROFILE_PAGE_SIZE + posts.length < total,
+    hasMore: (page - 1) * 20 + posts.length < total,
     blockedByMe: false,
-    posts: posts.map((post) => toFeedItem(post, req.user?._id)),
+    posts: posts.map((post) => toFeedItem(post, req.user?.id)),
   });
 };
 
@@ -566,6 +483,8 @@ module.exports = {
   deleteAccount,
   getUserProfile,
   updateUserProfile,
+  saveUploadedProfilePhoto,
+  removeProfilePhoto,
   toggleSavedPost,
   getSavedPosts,
   importSavedPosts,

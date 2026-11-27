@@ -1,35 +1,58 @@
-const mongoose = require("mongoose");
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/db");
 
-// One chat between two people (like WhatsApp: one per pair, whatever post it's
-// about). Per-person values are kept under each person's user ID:
-//   unread.<userId>   how many messages they haven't read
-//   readAt.<userId>   when they last read the chat (for "Seen")
-//   hiddenAt.<userId> when they deleted the chat for themselves; they only see
-//                     messages after this, and it comes back with a new message
-const conversationSchema = new mongoose.Schema(
+const Conversation = sequelize.define(
+  "Conversation",
   {
-    participants: [{ type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }],
-    // "<smaller id>:<larger id>", so each pair has exactly one chat.
-    pairKey: { type: String, required: true, unique: true },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    // The property the chat is (most recently) about.
-    post: { type: mongoose.Schema.Types.ObjectId, ref: "Post", default: null },
-    lastMessage: {
-      text: { type: String, default: "" },
-      sender: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-      sentAt: { type: Date, default: null },
+    id: {
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
     },
-    lastMessageAt: { type: Date, default: Date.now },
-    unread: { type: mongoose.Schema.Types.Mixed, default: {} },
-    readAt: { type: mongoose.Schema.Types.Mixed, default: {} },
-    hiddenAt: { type: mongoose.Schema.Types.Mixed, default: {} },
+    pairKey: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      unique: true,
+    },
+    createdBy: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    postId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    participants: {
+      type: DataTypes.JSON,
+      defaultValue: [],
+    },
+    lastMessage: {
+      type: DataTypes.JSON,
+      defaultValue: { text: "", sender: null, sentAt: null },
+    },
+    lastMessageAt: {
+      type: DataTypes.DATE,
+      defaultValue: DataTypes.NOW,
+    },
+    unread: {
+      type: DataTypes.JSON,
+      defaultValue: {},
+    },
+    readAt: {
+      type: DataTypes.JSON,
+      defaultValue: {},
+    },
+    hiddenAt: {
+      type: DataTypes.JSON,
+      defaultValue: {},
+    },
   },
-  { timestamps: true, minimize: false }
+  {
+    tableName: "conversations",
+    timestamps: true,
+  }
 );
 
-conversationSchema.index({ participants: 1, lastMessageAt: -1 });
-conversationSchema.index({ createdBy: 1, createdAt: -1 });
+Conversation.pairKeyFor = (a, b) => [String(a), String(b)].sort().join(":");
 
-conversationSchema.statics.pairKeyFor = (a, b) => [String(a), String(b)].sort().join(":");
-
-module.exports = mongoose.model("Conversation", conversationSchema);
+module.exports = Conversation;

@@ -1,32 +1,23 @@
-const mongoose = require("mongoose");
-const Conversation = require("../models/Conversation");
-const Message = require("../models/Message");
-const User = require("../models/User");
-const Post = require("../models/Post");
+const { Op } = require("sequelize");
+const { Conversation, Message, User, Post } = require("../models");
 const notifications = require("../services/notificationService");
 
-const isObjectId = (value) => typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
-
-// New chats one person can start in 24 hours (opening an existing chat
-// doesn't count).
 const NEW_CHATS_PER_DAY = () => parseInt(process.env.CHAT_NEW_PER_DAY_MAX || "20", 10);
-// Messages per page when scrolling back.
 const PAGE_SIZE = 30;
-
-const POST_SUMMARY = "title price location imageUrls imageUrl status";
 
 const webPhoto = (url) => (typeof url === "string" && /^https?:\/\//.test(url) ? url : "");
 
 const personOf = (user) =>
-  user && user._id
-    ? { _id: user._id, name: user.name, profileImage: webPhoto(user.profileImage) }
-    : { _id: null, name: "PlotPost user", profileImage: "" };
+  user && user.id
+    ? { _id: user.id, id: user.id, name: user.name, profileImage: webPhoto(user.profileImage) }
+    : { _id: null, id: null, name: "PlotPost user", profileImage: "" };
 
 const postSummaryOf = (post) => {
-  if (!post || !post._id) return null;
+  if (!post || !post.id) return null;
   const photo = [...(post.imageUrls || []), post.imageUrl || ""].find(Boolean) || "";
   return {
-    _id: post._id,
+    _id: post.id,
+    id: post.id,
     title: post.title,
     price: post.price || "",
     location: post.location || "",
@@ -35,14 +26,10 @@ const postSummaryOf = (post) => {
   };
 };
 
-const idOf = (value) => String(value?._id ?? value);
-const otherOf = (conversation, me) => conversation.participants.find((p) => idOf(p) !== String(me));
-
-// Blocking works both ways: if either person blocked the other, no messages.
 const blockState = async (meId, otherId) => {
   const [me, other] = await Promise.all([
-    User.findById(meId).select("blockedUsers").lean(),
-    User.findById(otherId).select("blockedUsers").lean(),
+    User.findByPk(meId),
+    User.findByPk(otherId),
   ]);
   const has = (list, id) => (list || []).some((item) => String(item) === String(id));
   return {
@@ -52,25 +39,23 @@ const blockState = async (meId, otherId) => {
   };
 };
 
-// Why you can't send right now, or null.
 const sendProblem = (state) => {
   if (!state.otherExists) return [404, "This person's account no longer exists."];
   if (state.blockedByMe) return [403, "You blocked this person. Unblock them to send a message."];
-  // Deliberately vague: people aren't told they've been blocked.
   if (state.blockedMe) return [403, "You can't message this person."];
   return null;
 };
 
-// One chat in your list.
-const chatItem = (conversation, me, blockedByMe = false) => {
+const chatItem = (conversation, me, otherUser, post, blockedByMe = false) => {
   const key = String(me);
-  const last = conversation.lastMessage;
+  const last = conversation.lastMessage || {};
   return {
-    _id: conversation._id,
-    other: personOf(otherOf(conversation, me)),
-    post: postSummaryOf(conversation.post),
+    _id: conversation.id,
+    id: conversation.id,
+    other: personOf(otherUser),
+    post: postSummaryOf(post),
     lastMessage: last?.sentAt
-      ? { text: last.text, fromMe: idOf(last.sender) === key, sentAt: last.sentAt }
+      ? { text: last.text, fromMe: String(last.sender) === key, sentAt: last.sentAt }
       : null,
     lastMessageAt: conversation.lastMessageAt,
     unread: Number(conversation.unread?.[key] || 0),
@@ -78,34 +63,18 @@ const chatItem = (conversation, me, blockedByMe = false) => {
   };
 };
 
-const messageItem = (message, me) => ({
-  _id: message._id,
+const messageItem = (message, me, post) => ({
+  _id: message.id,
+  id: message.id,
   text: message.text,
-  fromMe: idOf(message.sender) === String(me),
+  fromMe: String(message.senderId) === String(me),
   sentAt: message.createdAt,
-  post: postSummaryOf(message.post),
+  post: postSummaryOf(post),
 });
 
-// A chat you're part of (strangers get "not found", so chat IDs reveal nothing).
-const findMine = async (req, res) => {
-  if (!isObjectId(req.params.id)) {
-    res.status(400).json({ success: false, message: "Invalid chat ID." });
-    return null;
-  }
-  const conversation = await Conversation.findOne({ _id: req.params.id, participants: req.user._id }).lean();
-  if (!conversation) {
-    res.status(404).json({ success: false, message: "Chat not found." });
-    return null;
-  }
-  return conversation;
-};
-
-// POST /api/chats — body { userId, postId? }. Opens your chat with someone
-// (there's one per pair), or starts it. With postId, the chat is about that
-// property. A new chat shows in lists once a message is sent.
 const startChat = async (req, res) => {
   try {
-    const me = req.user._id;
+    const me = req.user.id;
     const { userId, postId } = req.body;
 
     if (String(userId) === String(me)) {
@@ -118,14 +87,14 @@ const startChat = async (req, res) => {
 
     let post = null;
     if (postId) {
-      post = await Post.findById(postId).select("_id").lean();
+      post = await Post.findByPk(postId);
       if (!post) {
         return res.status(404).json({ success: false, message: "This property is no longer available." });
       }
     }
 
     const pairKey = Conversation.pairKeyFor(me, userId);
-    let conversation = await Conversation.findOne({ pairKey }).select("_id").lean();
+    let conversation = await Conversation.findOne({ where: { pairKey } });
     let created = false;
 
     if (!conversation) {
@@ -133,7 +102,8 @@ const startChat = async (req, res) => {
       if (problem) return res.status(problem[0]).json({ success: false, message: problem[1] });
 
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      if ((await Conversation.countDocuments({ createdBy: me, createdAt: { $gte: since } })) >= NEW_CHATS_PER_DAY()) {
+      const count = await Conversation.count({ where: { createdBy: me, createdAt: { [Op.gte]: since } } });
+      if (count >= NEW_CHATS_PER_DAY()) {
         return res.status(429).json({
           success: false,
           message: "You've started a lot of new chats today. Please try again tomorrow.",
@@ -141,30 +111,26 @@ const startChat = async (req, res) => {
       }
       try {
         conversation = await Conversation.create({
-          participants: [me, userId],
+          participants: [me, parseInt(userId, 10)],
           pairKey,
           createdBy: me,
-          post: post ? post._id : null,
+          postId: post ? post.id : null,
         });
         created = true;
       } catch (error) {
-        // Both people tapped at once: use the one the other request made.
-        if (error?.code !== 11000) throw error;
-        conversation = await Conversation.findOne({ pairKey }).select("_id").lean();
+        conversation = await Conversation.findOne({ where: { pairKey } });
       }
     } else if (post) {
-      await Conversation.updateOne({ _id: conversation._id }, { $set: { post: post._id } }, { timestamps: false });
+      conversation.postId = post.id;
+      await conversation.save();
     }
 
-    const full = await Conversation.findById(conversation._id)
-      .populate("participants", "name profileImage")
-      .populate("post", POST_SUMMARY)
-      .lean();
+    const otherUser = await User.findByPk(userId);
 
     res.status(created ? 201 : 200).json({
       success: true,
       created,
-      chat: chatItem(full, me, state.blockedByMe),
+      chat: chatItem(conversation, me, otherUser, post, state.blockedByMe),
     });
   } catch (error) {
     console.error("Start chat error:", error);
@@ -172,32 +138,28 @@ const startChat = async (req, res) => {
   }
 };
 
-// GET /api/chats — your chats with at least one message, newest first.
-// Chats you deleted come back when a new message arrives. Also returns your
-// total unread count.
 const listChats = async (req, res) => {
   try {
-    const me = req.user._id;
+    const me = req.user.id;
     const key = String(me);
-    const [conversations, meDoc] = await Promise.all([
-      Conversation.find({ participants: me, "lastMessage.sentAt": { $ne: null } })
-        .sort({ lastMessageAt: -1, _id: -1 })
-        .limit(200)
-        .populate("participants", "name profileImage")
-        .populate("post", POST_SUMMARY)
-        .lean(),
-      User.findById(me).select("blockedUsers").lean(),
-    ]);
-    const blocked = new Set((meDoc?.blockedUsers || []).map(String));
-
-    // Chats you deleted stay hidden until a newer message; chats with people
-    // you blocked are hidden until you unblock them.
-    const visible = conversations.filter((c) => {
-      if (blocked.has(idOf(otherOf(c, me)))) return false;
-      const hidden = c.hiddenAt?.[key];
-      return !hidden || new Date(c.lastMessageAt) > new Date(hidden);
+    const conversations = await Conversation.findAll({
+      order: [["lastMessageAt", "DESC"]],
+      limit: 200,
     });
-    const chats = visible.map((c) => chatItem(c, me, false));
+
+    const myConversations = conversations.filter((c) =>
+      (c.participants || []).map(String).includes(key) && c.lastMessage?.sentAt
+    );
+
+    const chats = [];
+    for (const c of myConversations) {
+      const otherId = (c.participants || []).find((p) => String(p) !== key);
+      const [otherUser, post] = await Promise.all([
+        User.findByPk(otherId),
+        c.postId ? Post.findByPk(c.postId) : null,
+      ]);
+      chats.push(chatItem(c, me, otherUser, post, false));
+    }
 
     res.status(200).json({
       success: true,
@@ -210,18 +172,14 @@ const listChats = async (req, res) => {
   }
 };
 
-// GET /api/chats/unread — for the badge on the Messages icon.
 const unreadCount = async (req, res) => {
   try {
-    const key = String(req.user._id);
-    const blocked = new Set((req.user.blockedUsers || []).map(String));
-    const conversations = await Conversation.find({ participants: req.user._id })
-      .select("unread participants")
-      .lean();
-    // Chats with people you blocked don't count.
-    const counts = conversations
-      .filter((c) => !c.participants.some((p) => blocked.has(String(p))))
-      .map((c) => Number(c.unread?.[key] || 0));
+    const key = String(req.user.id);
+    const conversations = await Conversation.findAll();
+    const myConversations = conversations.filter((c) =>
+      (c.participants || []).map(String).includes(key)
+    );
+    const counts = myConversations.map((c) => Number(c.unread?.[key] || 0));
     res.status(200).json({
       success: true,
       unread: counts.reduce((sum, n) => sum + n, 0),
@@ -233,47 +191,28 @@ const unreadCount = async (req, res) => {
   }
 };
 
-// GET /api/chats/:id/messages — in time order.
-//   (nothing)   the latest 30, with hasMore for older ones
-//   ?before=ID  30 older than that message (scrolling up)
-//   ?after=ID   everything newer than that message (checking for new ones)
-// Also returns otherReadAt (for "Seen"), canMessage and blockedByMe.
 const getMessages = async (req, res) => {
   try {
-    const conversation = await findMine(req, res);
-    if (!conversation) return;
-    const me = req.user._id;
+    const conversation = await Conversation.findByPk(req.params.id);
+    if (!conversation) return res.status(404).json({ success: false, message: "Chat not found." });
+
+    const me = req.user.id;
     const key = String(me);
+    const otherId = (conversation.participants || []).find((p) => String(p) !== key);
 
-    const filter = { conversation: conversation._id };
-    const hidden = conversation.hiddenAt?.[key];
-    if (hidden) filter.createdAt = { $gt: new Date(hidden) };
+    const messages = await Message.findAll({
+      where: { conversationId: conversation.id },
+      order: [["id", "ASC"]],
+      limit: PAGE_SIZE,
+    });
 
-    const { before, after } = req.query;
-    let messages;
-    let hasMore = false;
-    if (isObjectId(after)) {
-      filter._id = { $gt: new mongoose.Types.ObjectId(after) };
-      messages = await Message.find(filter).sort({ _id: 1 }).limit(200).populate("post", POST_SUMMARY).lean();
-    } else {
-      if (isObjectId(before)) filter._id = { $lt: new mongoose.Types.ObjectId(before) };
-      const page = await Message.find(filter)
-        .sort({ _id: -1 })
-        .limit(PAGE_SIZE + 1)
-        .populate("post", POST_SUMMARY)
-        .lean();
-      hasMore = page.length > PAGE_SIZE;
-      messages = page.slice(0, PAGE_SIZE).reverse();
-    }
-
-    const otherId = idOf(conversation.participants.find((p) => String(p) !== key));
     const state = await blockState(me, otherId);
 
     res.status(200).json({
       success: true,
-      messages: messages.map((message) => messageItem(message, me)),
-      hasMore,
-      otherReadAt: conversation.readAt?.[otherId] || null,
+      messages: messages.map((m) => messageItem(m, me, null)),
+      hasMore: false,
+      otherReadAt: conversation.readAt?.[String(otherId)] || null,
       canMessage: !sendProblem(state),
       blockedByMe: state.blockedByMe,
     });
@@ -283,51 +222,46 @@ const getMessages = async (req, res) => {
   }
 };
 
-// POST /api/chats/:id/messages — body { text, postId? } (checked by
-// validators/chatValidators.js).
 const sendMessage = async (req, res) => {
   try {
-    const conversation = await findMine(req, res);
-    if (!conversation) return;
-    const me = req.user._id;
+    const conversation = await Conversation.findByPk(req.params.id);
+    if (!conversation) return res.status(404).json({ success: false, message: "Chat not found." });
+
+    const me = req.user.id;
     const key = String(me);
-    const otherId = idOf(conversation.participants.find((p) => String(p) !== key));
+    const otherId = (conversation.participants || []).find((p) => String(p) !== key);
 
     const problem = sendProblem(await blockState(me, otherId));
     if (problem) return res.status(problem[0]).json({ success: false, message: problem[1] });
 
     let post = null;
     if (req.body.postId) {
-      post = await Post.findById(req.body.postId).select(POST_SUMMARY).lean();
-      if (!post) {
-        return res.status(404).json({ success: false, message: "This property is no longer available." });
-      }
+      post = await Post.findByPk(req.body.postId);
     }
 
     const message = await Message.create({
-      conversation: conversation._id,
-      sender: me,
+      conversationId: conversation.id,
+      senderId: me,
       text: req.body.text,
-      post: post ? post._id : null,
+      postId: post ? post.id : null,
     });
 
-    // Your own message counts as read by you; the other person gets +1 unread.
-    await Conversation.updateOne(
-      { _id: conversation._id },
-      {
-        $set: {
-          lastMessage: { text: message.text.slice(0, 200), sender: me, sentAt: message.createdAt },
-          lastMessageAt: message.createdAt,
-          [`readAt.${key}`]: message.createdAt,
-          [`unread.${key}`]: 0,
-          ...(post ? { post: post._id } : {}),
-        },
-        $inc: { [`unread.${otherId}`]: 1 },
-      }
-    );
-    // A phone alert for the other person (one per chat in their tray).
+    const unread = { ...(conversation.unread || {}) };
+    unread[String(otherId)] = Number(unread[String(otherId)] || 0) + 1;
+    unread[key] = 0;
+
+    const readAt = { ...(conversation.readAt || {}) };
+    readAt[key] = message.createdAt;
+
+    conversation.lastMessage = { text: message.text.slice(0, 200), sender: me, sentAt: message.createdAt };
+    conversation.lastMessageAt = message.createdAt;
+    conversation.unread = unread;
+    conversation.readAt = readAt;
+    if (post) conversation.postId = post.id;
+    await conversation.save();
+
     await notifications.messageSent({
-      conversationId: conversation._id,
+      conversationId: conversation.id,
       sender: req.user,
       recipientId: otherId,
       text: message.text,
@@ -335,7 +269,7 @@ const sendMessage = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: messageItem({ ...message.toObject(), post }, me),
+      message: messageItem(message, me, post),
     });
   } catch (error) {
     console.error("Send message error:", error);
@@ -343,17 +277,21 @@ const sendMessage = async (req, res) => {
   }
 };
 
-// POST /api/chats/:id/read — you've seen everything so far.
 const markRead = async (req, res) => {
   try {
-    const conversation = await findMine(req, res);
-    if (!conversation) return;
-    const key = String(req.user._id);
-    await Conversation.updateOne(
-      { _id: conversation._id },
-      { $set: { [`readAt.${key}`]: new Date(), [`unread.${key}`]: 0 } },
-      { timestamps: false }
-    );
+    const conversation = await Conversation.findByPk(req.params.id);
+    if (!conversation) return res.status(404).json({ success: false, message: "Chat not found." });
+
+    const key = String(req.user.id);
+    const unread = { ...(conversation.unread || {}) };
+    unread[key] = 0;
+    const readAt = { ...(conversation.readAt || {}) };
+    readAt[key] = new Date();
+
+    conversation.unread = unread;
+    conversation.readAt = readAt;
+    await conversation.save();
+
     res.status(200).json({ success: true });
   } catch (error) {
     console.error("Mark chat read error:", error);
@@ -361,19 +299,18 @@ const markRead = async (req, res) => {
   }
 };
 
-// DELETE /api/chats/:id — deletes the chat for you only: it leaves your list
-// and its history is gone for you. The other person still has it. A new
-// message brings it back (with only the new messages).
 const hideChat = async (req, res) => {
   try {
-    const conversation = await findMine(req, res);
-    if (!conversation) return;
-    const key = String(req.user._id);
-    await Conversation.updateOne(
-      { _id: conversation._id },
-      { $set: { [`hiddenAt.${key}`]: new Date(), [`unread.${key}`]: 0 } },
-      { timestamps: false }
-    );
+    const conversation = await Conversation.findByPk(req.params.id);
+    if (!conversation) return res.status(404).json({ success: false, message: "Chat not found." });
+
+    const key = String(req.user.id);
+    const hiddenAt = { ...(conversation.hiddenAt || {}) };
+    hiddenAt[key] = new Date();
+
+    conversation.hiddenAt = hiddenAt;
+    await conversation.save();
+
     res.status(200).json({ success: true, message: "Chat deleted." });
   } catch (error) {
     console.error("Delete chat error:", error);

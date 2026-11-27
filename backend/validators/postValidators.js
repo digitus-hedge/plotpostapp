@@ -46,6 +46,13 @@ const fields = {
   bathrooms: text(10, "Bathrooms"),
   video: z.boolean({ error: "Video must be true or false." }),
   imageUrls,
+  // The uploaded video's Cloudinary id ("" removes the video when editing).
+  // Who uploaded it and how long it is are checked in the controller.
+  videoPublicId: z
+    .string({ error: "The video id must be text." })
+    .trim()
+    .max(120, "The video id is too long.")
+    .regex(/^[A-Za-z0-9_/]*$/, "Please add the video again."),
 };
 
 const choice = (values, label) =>
@@ -83,6 +90,7 @@ const createPostSchema = z
     bathrooms: fields.bathrooms.default(""),
     video: fields.video.default(false),
     imageUrls: fields.imageUrls.default([]),
+    videoPublicId: fields.videoPublicId.default(""),
   })
   .superRefine(requireLinkForLinkPosts);
 
@@ -104,6 +112,7 @@ const updatePostSchema = z
     bathrooms: fields.bathrooms.optional(),
     video: fields.video.optional(),
     imageUrls: fields.imageUrls.optional(),
+    videoPublicId: fields.videoPublicId.optional(),
   })
   .superRefine(requireLinkForLinkPosts);
 

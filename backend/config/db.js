@@ -1,31 +1,49 @@
-const dns = require("dns");
-const mongoose = require("mongoose");
+const { Sequelize } = require("sequelize");
 const { config } = require("./env");
 
-// Some Windows networks fail mongodb+srv lookups (querySrv ECONNREFUSED).
-// Using public DNS fixes that locally; it is off in production.
-const applyDnsWorkaround = () => {
-  if (!config.dnsServers.length) return;
-  try {
-    dns.setServers(config.dnsServers);
-  } catch (error) {
-    console.warn("Could not apply DNS workaround:", error.message);
-  }
-};
+let sequelize;
 
-const connectDB = async (uri = config.mongoUri) => {
-  applyDnsWorkaround();
-  const connection = await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 10000,
-  });
+if (config.isTest) {
+  sequelize = new Sequelize("sqlite::memory:", { logging: false });
+} else {
+  sequelize = new Sequelize(
+    config.mysql.database,
+    config.mysql.user,
+    config.mysql.password,
+    {
+      host: config.mysql.host,
+      port: config.mysql.port,
+      dialect: "mysql",
+      logging: !config.isProduction ? console.log : false,
+      pool: {
+        max: 10,
+        min: 0,
+        acquire: 30000,
+        idle: 10000,
+      },
+      dialectOptions: {
+        connectTimeout: 15000,
+      },
+    }
+  );
+}
+
+const connectDB = async () => {
+  await sequelize.authenticate();
   if (!config.isTest) {
-    console.log(`MongoDB connected: ${connection.connection.host}`);
+    console.log(`✅ MySQL connected to ${config.mysql.host}/${config.mysql.database}`);
   }
-  return connection;
+  await sequelize.sync({ alter: !config.isProduction });
+  return sequelize;
 };
 
-const disconnectDB = () => mongoose.disconnect();
+const disconnectDB = async () => {
+  if (sequelize) {
+    await sequelize.close();
+  }
+};
 
-module.exports = connectDB;
+module.exports = sequelize;
+module.exports.sequelize = sequelize;
 module.exports.connectDB = connectDB;
 module.exports.disconnectDB = disconnectDB;

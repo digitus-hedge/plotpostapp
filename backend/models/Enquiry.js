@@ -1,86 +1,78 @@
-const mongoose = require("mongoose");
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/db");
 
-const enquirySchema = new mongoose.Schema(
+const Enquiry = sequelize.define(
+  "Enquiry",
   {
-    // The buyer's account (empty for guests).
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+    id: {
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
     },
-    // The seller's account: the post's owner, set by the server. Older
-    // enquiries don't have it; they're matched through their post.
-    sellerUser: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+    userId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
-    post: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Post",
+    sellerUserId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    postId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
     },
     postTitle: {
-      type: String,
-      required: true,
-      trim: true,
+      type: DataTypes.STRING,
+      allowNull: false,
     },
     seller: {
-      type: String,
-      default: "",
-      trim: true,
+      type: DataTypes.STRING,
+      defaultValue: "",
     },
     name: {
-      type: String,
-      required: true,
-      trim: true,
+      type: DataTypes.STRING,
+      allowNull: false,
     },
     phone: {
-      type: String,
-      required: true,
-      trim: true,
+      type: DataTypes.STRING,
+      allowNull: false,
     },
     email: {
-      type: String,
-      default: "",
-      trim: true,
+      type: DataTypes.STRING,
+      defaultValue: "",
     },
     message: {
-      type: String,
-      default: "",
+      type: DataTypes.TEXT,
+      defaultValue: "",
     },
     contactMethod: {
-      type: String,
-      enum: ["Phone call", "WhatsApp", "Email"],
-      default: "Phone call",
+      type: DataTypes.ENUM("Phone call", "WhatsApp", "Email"),
+      defaultValue: "Phone call",
     },
     wantsVisit: {
-      type: Boolean,
-      default: false,
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
     },
     status: {
-      type: String,
-      enum: ["Pending", "Contacted", "Closed"],
-      default: "Pending",
+      type: DataTypes.ENUM("Pending", "Contacted", "Closed"),
+      defaultValue: "Pending",
     },
-    // When the seller first opened it (empty = unread).
     readAt: {
-      type: Date,
-      default: null,
+      type: DataTypes.DATE,
+      allowNull: true,
     },
-    // When the buyer last sent it (a repeat from the same person updates the
-    // same enquiry). Buyer Inquiries are sorted by this.
     lastMessageAt: {
-      type: Date,
-      default: Date.now,
+      type: DataTypes.DATE,
+      defaultValue: DataTypes.NOW,
     },
   },
   {
+    tableName: "enquiries",
     timestamps: true,
   }
 );
 
-enquirySchema.index({ sellerUser: 1, lastMessageAt: -1 });
-enquirySchema.index({ post: 1, user: 1 });
-enquirySchema.index({ user: 1, lastMessageAt: -1 });
+Enquiry.CONTACT_METHODS = ["Phone call", "WhatsApp", "Email"];
+Enquiry.ENQUIRY_STATUSES = ["Pending", "Contacted", "Closed"];
 
-module.exports = mongoose.model("Enquiry", enquirySchema);
-module.exports.CONTACT_METHODS = ["Phone call", "WhatsApp", "Email"];
-module.exports.ENQUIRY_STATUSES = ["Pending", "Contacted", "Closed"];
+module.exports = Enquiry;

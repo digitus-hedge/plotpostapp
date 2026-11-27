@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+const { ValidationError, UniqueConstraintError, ForeignKeyConstraintError } = require("sequelize");
 const multer = require("multer");
 const { ZodError } = require("zod");
 const AppError = require("../utils/AppError");
@@ -34,17 +34,18 @@ const errorHandler = (err, req, res, next) => {
     status = 400;
     errors = zodDetails(err);
     message = errors[0]?.message || "Invalid request.";
-  } else if (err instanceof mongoose.Error.ValidationError) {
-    status = 400;
-    errors = Object.values(err.errors).map((e) => ({ field: e.path, message: e.message }));
-    message = errors[0]?.message || "Invalid data.";
-  } else if (err instanceof mongoose.Error.CastError) {
-    status = 400;
-    message = `Invalid ${err.path}.`;
-  } else if (err?.code === 11000) {
+  } else if (err instanceof UniqueConstraintError) {
+    // Checked before ValidationError: Sequelize's unique error extends it.
     status = 409;
-    const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
-    message = field === "email" ? "An account with this email already exists." : "This already exists.";
+    const field = err.errors?.[0]?.path || Object.keys(err.fields || {})[0] || "";
+    message = /email/i.test(field) ? "An account with this email already exists." : "This already exists.";
+  } else if (err instanceof ValidationError) {
+    status = 400;
+    errors = (err.errors || []).map((e) => ({ field: e.path, message: e.message }));
+    message = errors[0]?.message || "Invalid data.";
+  } else if (err instanceof ForeignKeyConstraintError) {
+    status = 400;
+    message = "That item doesn't exist.";
   } else if (err?.type === "entity.parse.failed") {
     status = 400;
     message = "The request body is not valid JSON.";

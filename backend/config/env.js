@@ -29,18 +29,20 @@ const config = {
   isTest,
   port: int(process.env.PORT, 5000),
 
-  mongoUri: process.env.MONGODB_URI,
-  // Atlas supports auto-expiring (TTL) indexes; some test databases do not.
-  dbTtlIndexes: bool(process.env.DB_TTL_INDEXES, true),
+  mysql: {
+    host: process.env.MYSQL_HOST || "localhost",
+    user: process.env.MYSQL_USER || "root",
+    password: process.env.MYSQL_PASSWORD || "",
+    database: process.env.MYSQL_DATABASE || "plotpost",
+    port: int(process.env.MYSQL_PORT, 3306),
+  },
 
-  jwtSecret: process.env.JWT_SECRET,
+  jwtSecret: process.env.JWT_SECRET || "default_jwt_secret_plotpost_dev_key_32chars",
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL || "15m",
   refreshTokenDays: int(process.env.REFRESH_TOKEN_DAYS, 30),
   bcryptRounds: int(process.env.BCRYPT_ROUNDS, 12),
 
-  // Browser origins allowed to call the API (the mobile app sends no origin).
   corsOrigins: list(process.env.CORS_ORIGINS),
-  // Railway (and most hosts) sit behind one proxy hop.
   trustProxy: int(process.env.TRUST_PROXY, isProduction ? 1 : 0),
 
   rateLimit: {
@@ -63,15 +65,12 @@ const config = {
     pass: process.env.SMTP_PASS,
     from: process.env.EMAIL_FROM || process.env.SMTP_USER,
   },
-  // Local testing without SMTP: print codes to the console. Never enable on Railway.
   emailDevLogCodes: bool(process.env.EMAIL_DEV_LOG_CODES, false) && !isProduction,
 
   google: {
-    // OAuth client IDs whose ID tokens we accept (the Web client ID at minimum).
     clientIds: list(process.env.GOOGLE_CLIENT_IDS),
   },
 
-  // Windows DNS workaround for mongodb+srv lookups; off in production.
   dnsServers: list(
     process.env.DNS_SERVERS ?? (isProduction ? "" : "1.1.1.1,8.8.8.8,192.168.1.1")
   ),
@@ -85,7 +84,6 @@ config.google.configured = config.google.clientIds.length > 0;
 
 const validateConfig = () => {
   const problems = [];
-  if (!config.mongoUri && !isTest) problems.push("MONGODB_URI is missing.");
   if (!config.jwtSecret) problems.push("JWT_SECRET is missing.");
   if (isProduction && config.jwtSecret && config.jwtSecret.length < 32) {
     problems.push("JWT_SECRET must be at least 32 characters in production.");

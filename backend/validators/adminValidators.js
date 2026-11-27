@@ -15,13 +15,25 @@ const optionalReasonSchema = z.object({
   reason: z.string().trim().max(500, "The note can be up to 500 characters.").optional(),
 });
 
-const id = z.string().trim().regex(/^[a-f0-9]{24}$/i, "Invalid ID.").optional();
+// Posts and accounts have MySQL ids (whole numbers, sent as text or numbers).
+const id = z
+  .preprocess(
+    (value) => (typeof value === "number" ? String(value) : value),
+    z.string().trim().regex(/^[1-9]\d{0,9}$/, "Invalid ID.")
+  )
+  .optional();
+// Comments live inside a post with a UUID (older ones: a 24-character id).
+const commentId = z
+  .string()
+  .trim()
+  .regex(/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-f0-9]{24})$/i, "Invalid ID.")
+  .optional();
 
 // POST /api/admin/reports/dismiss
 const dismissSchema = z.object({
   kind: z.enum(["post", "comment", "user"], { error: "Say whether it's a post, comment or account." }),
   post: id,
-  comment: id,
+  comment: commentId,
   user: id,
   reason: z.string().trim().max(500).optional(),
 });

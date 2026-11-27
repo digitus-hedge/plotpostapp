@@ -13,10 +13,14 @@ const isEmail = (value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 // filled in by the server from the post, so anything sent for them is ignored.
 const createEnquirySchema = z
   .object({
-    postId: z
-      .string({ error: "Please choose a property." })
-      .trim()
-      .regex(/^[a-f0-9]{24}$/i, "Please choose a property."),
+    // A MySQL post id; the app may send it as text or a number.
+    postId: z.preprocess(
+      (value) => (typeof value === "number" ? String(value) : value),
+      z
+        .string({ error: "Please choose a property." })
+        .trim()
+        .regex(/^[1-9]\d{0,9}$/, "Please choose a property.")
+    ),
     name: text(80, "Name").min(1, "Please enter your name."),
     phone: text(20, "Phone number").refine((value) => {
       const digits = value.replace(/[^0-9]/g, "");

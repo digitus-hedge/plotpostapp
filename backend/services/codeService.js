@@ -15,17 +15,20 @@ const hashCode = (userId, purpose, code) =>
     .update(`${purpose}:${userId}:${code}`)
     .digest("hex");
 
+// Codes live in JSON columns, so their dates come back from MySQL as strings.
+const timeOf = (value) => (value ? new Date(value).getTime() : NaN);
+
 const generateCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, "0");
 
 // Creates a new code on user[field] and returns the plain code for the email.
 const issueCode = (user, field) => {
   const existing = user[field];
-  if (existing?.sentAt && Date.now() - existing.sentAt.getTime() < RESEND_COOLDOWN_SECONDS * 1000) {
+  if (existing?.sentAt && Date.now() - timeOf(existing.sentAt) < RESEND_COOLDOWN_SECONDS * 1000) {
     throw new AppError(429, "Please wait a minute before asking for another code.");
   }
   const code = generateCode();
   user[field] = {
-    codeHash: hashCode(user._id, field, code),
+    codeHash: hashCode(user.id, field, code),
     expiresAt: new Date(Date.now() + CODE_TTL_MINUTES * 60 * 1000),
     attempts: 0,
     sentAt: new Date(),
@@ -41,29 +44,29 @@ const verifyCode = async (user, field, code) => {
   const entry = user[field];
   const invalid = AppError.badRequest(INVALID_CODE);
   if (!entry?.codeHash) throw invalid;
-  if (entry.expiresAt.getTime() < Date.now() || entry.attempts >= MAX_ATTEMPTS) throw invalid;
+  const expiresAt = timeOf(entry.expiresAt);
+  if (!(expiresAt >= Date.now()) || (entry.attempts || 0) >= MAX_ATTEMPTS) throw invalid;
 
   const expected = Buffer.from(entry.codeHash, "hex");
-  const actual = Buffer.from(hashCode(user._id, field, String(code)), "hex");
+  const actual = Buffer.from(hashCode(user.id, field, String(code)), "hex");
   const matches = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 
   if (!matches) {
-    entry.attempts += 1;
-    user.markModified(field);
+    // A new object, so Sequelize sees the JSON column changed and saves it.
+    user[field] = { ...entry, attempts: (entry.attempts || 0) + 1 };
     await user.save();
     throw invalid;
   }
-  user[field] = undefined;
+  user[field] = null;
 };
 
 // Forgot Password (user.passwordReset) and email verification
-// (user.emailVerification). Load the user with "+passwordReset" /
-// "+emailVerification" first; save the user after issuing or checking.
+// (user.emailVerification). Save the user after issuing or checking.
 const issueResetCode = (user) => issueCode(user, "passwordReset");
 const checkResetCode = (user, code) => verifyCode(user, "passwordReset", code);
 const issueVerifyCode = (user) => issueCode(user, "emailVerification");
 const checkVerifyCode = (user, code) => verifyCode(user, "emailVerification", code);
-// Website account deletion (user.accountDeletion; load with "+accountDeletion").
+// Website account deletion (user.accountDeletion).
 const issueDeletionCode = (user) => issueCode(user, "accountDeletion");
 const checkDeletionCode = (user, code) => verifyCode(user, "accountDeletion", code);
 

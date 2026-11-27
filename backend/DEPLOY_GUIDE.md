@@ -53,7 +53,19 @@ The new database starts empty. The server creates the collections and indexes th
 
 - **Cloudinary: make a second, free Cloudinary account for production.** Don't share one with your PC.
   - Why: the photo clean-up script (`node scripts/cleanupPhotos.js --apply`) deletes photos that **its** database doesn't use. If test and production shared one Cloudinary account, a clean-up run on your PC would delete live listings' photos.
-- **Email:** set up Brevo as in `PHASE4_STEP2_NOTES.md`. That covers verifying your domain or sender, getting `BREVO_API_KEY`, and setting `EMAIL_FROM`.
+- **Email (Brevo, about 15 minutes).** Verification, password-reset and delete-account codes can't be sent without it.
+  1. Sign up at **brevo.com** (free, 300 emails a day).
+  2. **Senders, Domains & Dedicated IPs → Domains → Add a domain.** Add the DNS records it shows (SPF, DKIM and DMARC) at your domain provider, then wait until Brevo shows them as verified. Without a domain, add and confirm a single sender address under **Senders**. That works for testing, but more emails go to spam.
+  3. **SMTP & API → API Keys → Generate a new API key.** Copy it once.
+  4. In `backend\.env` and in Railway → Variables:
+     ```
+     BREVO_API_KEY=xkeysib-...
+     EMAIL_FROM=PlotPost <no-reply@your-domain.com>
+     ```
+     The address must be on the domain, or be the sender, you verified in step 2.
+  5. Restart the backend. The warning "Email is not set up" should be gone.
+
+  Never share or commit the API key. Resend (`RESEND_API_KEY`) works the same way. `EMAIL_PROVIDER=brevo|resend|smtp` picks one when several are set.
 - **Google Sign-In:** use the same Web client ID as on your PC (`GOOGLE_CLIENT_IDS`). The release fingerprints get added in Step 3.
 - **Firebase:** use the same Firebase project. On your PC, turn the key file into one line of text:
   ```

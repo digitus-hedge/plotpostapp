@@ -1,7 +1,11 @@
 const { z } = require("zod");
 
+// MySQL ids are positive whole numbers; the app may send them as text or numbers.
 const id = (label) =>
-  z.string({ error: `Please choose a ${label}.` }).trim().regex(/^[a-f0-9]{24}$/i, `Please choose a ${label}.`);
+  z.preprocess(
+    (value) => (typeof value === "number" ? String(value) : value),
+    z.string({ error: `Please choose a ${label}.` }).trim().regex(/^[1-9]\d{0,9}$/, `Please choose a ${label}.`)
+  );
 
 // POST /api/chats — open (or start) your chat with someone, optionally about
 // one of their posts.

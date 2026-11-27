@@ -1,18 +1,35 @@
-const mongoose = require("mongoose");
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/db");
 
-// One chat message. `post` is set when the message is about a property (the
-// app shows it as a small post card).
-const messageSchema = new mongoose.Schema(
+const Message = sequelize.define(
+  "Message",
   {
-    conversation: { type: mongoose.Schema.Types.ObjectId, ref: "Conversation", required: true },
-    sender: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    text: { type: String, required: true, trim: true, maxlength: 2000 },
-    post: { type: mongoose.Schema.Types.ObjectId, ref: "Post", default: null },
+    id: {
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
+    },
+    conversationId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    senderId: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
+    text: {
+      type: DataTypes.TEXT,
+      allowNull: false,
+    },
+    postId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
   },
-  { timestamps: true }
+  {
+    tableName: "messages",
+    timestamps: true,
+  }
 );
 
-// Paging goes by _id (newer messages have larger IDs).
-messageSchema.index({ conversation: 1, _id: -1 });
-
-module.exports = mongoose.model("Message", messageSchema);
+module.exports = Message;

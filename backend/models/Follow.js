@@ -1,25 +1,32 @@
-const mongoose = require("mongoose");
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/db");
 
-// One row per "A follows B". The unique index makes it impossible to follow
-// the same seller twice, even with two quick taps.
-const followSchema = new mongoose.Schema(
+const Follow = sequelize.define(
+  "Follow",
   {
+    id: {
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
+    },
     follower: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
+      type: DataTypes.INTEGER,
+      allowNull: false,
     },
     following: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
+      type: DataTypes.INTEGER,
+      allowNull: false,
     },
   },
-  { timestamps: true }
+  {
+    tableName: "follows",
+    timestamps: true,
+    indexes: [
+      // One row per follower/seller pair; following twice is refused.
+      { unique: true, fields: ["follower", "following"] },
+      { fields: ["following"] },
+    ],
+  }
 );
 
-followSchema.index({ follower: 1, following: 1 }, { unique: true });
-// Counting a seller's followers.
-followSchema.index({ following: 1 });
-
-module.exports = mongoose.model("Follow", followSchema);
+module.exports = Follow;

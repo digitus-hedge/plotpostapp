@@ -11,7 +11,13 @@ const describeMongoUri = (uri) => {
   return { host: match[1], database: decodeURIComponent(match[2] || "") };
 };
 
-const onOff = (on, detail = "") => (on ? `on${detail ? ` (${detail})` : ""}` : "off");
+// Which MySQL server and database the app uses (never the password).
+const describeMysql = (mysql = config.mysql) => ({
+  host: `${mysql.host || "?"}:${mysql.port || 3306}`,
+  database: mysql.database || "",
+});
+
+const onOff =(on, detail = "") => (on ? `on${detail ? ` (${detail})` : ""}` : "off");
 
 const startupReport = (env = process.env) => {
   const emailService = require("../services/emailService");
@@ -19,13 +25,13 @@ const startupReport = (env = process.env) => {
   const { recipients } = require("../services/errorAlerts");
 
   const onRailway = Boolean(env.RAILWAY_ENVIRONMENT_NAME || env.RAILWAY_PROJECT_ID);
-  const db = describeMongoUri(env.MONGODB_URI);
+  const db = describeMysql();
   const emailProvider = emailService.provider();
   const alertTo = recipients();
 
   const lines = [
     `Mode: ${config.nodeEnv}${onRailway ? ` on Railway (${env.RAILWAY_ENVIRONMENT_NAME || "?"})` : ""}`,
-    `Database: ${db.database || "(none in the address, so MongoDB uses \"test\")"} on ${db.host || "?"}`,
+    `Database: MySQL ${db.database || "(no name)"} on ${db.host}`,
     `Email: ${onOff(Boolean(emailProvider), emailProvider)}`,
     `Google sign-in: ${onOff(config.google.configured)}`,
     `Phone alerts (Firebase): ${onOff(pushService.canSend())}`,
@@ -38,15 +44,14 @@ const startupReport = (env = process.env) => {
   if (onRailway && !config.isProduction) {
     warnings.push("Running on Railway but NODE_ENV isn't \"production\". Add NODE_ENV=production in Variables.");
   }
-  if (!db.database) {
-    warnings.push("MONGODB_URI has no database name, so everything goes into \"test\". Add it after .net/, e.g. ...mongodb.net/plotpost?...");
+  if (env.MONGODB_URI) {
+    warnings.push("MONGODB_URI is set but unused: PlotPost now uses MySQL (MYSQL_HOST, MYSQL_DATABASE, ...). You can remove it.");
   }
   if (config.isProduction) {
     if (!config.cloudinary.configured) warnings.push("Cloudinary isn't set up: photo uploads will fail.");
     if (!emailProvider) warnings.push("No email service: no verification, reset or delete-account codes can be sent.");
     if (!config.google.configured) warnings.push("GOOGLE_CLIENT_IDS is empty: Continue with Google won't work.");
     if (env.EMAIL_DEV_LOG_CODES === "true") warnings.push("EMAIL_DEV_LOG_CODES is ignored in production; remove it.");
-    if (/localhost|127\.0\.0\.1/.test(env.MONGODB_URI || "")) warnings.push("MONGODB_URI points at this computer, not Atlas.");
   }
   return { lines, warnings };
 };
@@ -57,4 +62,4 @@ const printStartupReport = () => {
   for (const warning of warnings) console.warn(`⚠️  ${warning}`);
 };
 
-module.exports = { startupReport, printStartupReport, describeMongoUri };
+module.exports = { startupReport, printStartupReport, describeMysql, describeMongoUri };
