@@ -11,3 +11,9 @@ logs/
 
 # Database backups (people's personal data): never commit or upload
 backups/
+node_modules
+.env
+*.zip
+
+# Flutter web build (made from frontend/, copied in for deploys)
+webapp/
