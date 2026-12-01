@@ -17,13 +17,20 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', config.trustProxy);
 
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: false }));
 
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
       if (config.corsOrigins.includes(origin)) return callback(null, true);
+      if (
+        origin.startsWith('http://localhost') ||
+        origin.startsWith('http://127.0.0.1') ||
+        origin.includes('hedge-group.com')
+      ) {
+        return callback(null, true);
+      }
       if (!config.isProduction && config.corsOrigins.length === 0) return callback(null, true);
       return callback(null, false);
     },

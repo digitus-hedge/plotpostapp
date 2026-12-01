@@ -101,8 +101,9 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
 
   bool get _unreadOnly => _activeFilter == 'Unread';
 
-  String? get _method =>
-      _activeFilter == 'All' || _activeFilter == 'Unread' ? null : _activeFilter;
+  String? get _method => _activeFilter == 'All' || _activeFilter == 'Unread'
+      ? null
+      : _activeFilter;
 
   /// First page of received inquiries for the current filter.
   Future<void> _loadReceived() async {
@@ -130,7 +131,9 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
         _inquiries = _itemsOf(res);
         _page = 1;
         _hasMore = res['hasMore'] == true;
-        _total = res['total'] is num ? (res['total'] as num).toInt() : _inquiries.length;
+        _total = res['total'] is num
+            ? (res['total'] as num).toInt()
+            : _inquiries.length;
       } else {
         _inquiries = [];
         _error = res['message']?.toString() ?? 'Could not load inquiries.';
@@ -161,7 +164,8 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
         _hasMore = res['hasMore'] == true;
       }
     });
-    if (res['success'] != true) _message(res['message']?.toString() ?? 'Could not load more.');
+    if (res['success'] != true)
+      _message(res['message']?.toString() ?? 'Could not load more.');
   }
 
   List<InquiryItem> _itemsOf(Map<String, dynamic> res) {
@@ -196,7 +200,8 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
             .toList();
         _sentLoaded = true;
       } else {
-        _sentError = res['message']?.toString() ?? 'Could not load your inquiries.';
+        _sentError =
+            res['message']?.toString() ?? 'Could not load your inquiries.';
       }
     });
   }
@@ -385,7 +390,9 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
       child = _status(
         theme,
         icon: Icons.mark_email_unread_outlined,
-        title: _activeFilter == 'All' ? 'No inquiries yet' : 'No inquiries found',
+        title: _activeFilter == 'All'
+            ? 'No inquiries yet'
+            : 'No inquiries found',
         message: _activeFilter == 'All'
             ? 'When buyers tap Show Interest on your listings, they appear here.'
             : 'Try another filter.',

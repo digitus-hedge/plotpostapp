@@ -20,7 +20,9 @@ class SavedPostsStore {
 
   /// Keys ([PropertyPost.storageKey]) of the saved posts. Screens listen to
   /// this to redraw bookmark icons.
-  final ValueNotifier<Set<String>> keys = ValueNotifier<Set<String>>(<String>{});
+  final ValueNotifier<Set<String>> keys = ValueNotifier<Set<String>>(
+    <String>{},
+  );
 
   bool _loaded = false;
   bool _onAccount = false;
@@ -30,7 +32,8 @@ class SavedPostsStore {
 
   bool isSaved(PropertyPost post) => keys.value.contains(post.storageKey);
 
-  static bool _isServerId(String key) => RegExp(r'^[a-f0-9]{24}$', caseSensitive: false).hasMatch(key);
+  /// Server posts have MySQL ids (whole numbers); local-only saves don't.
+  static bool _isServerId(String key) => RegExp(r'^[1-9]\d*$').hasMatch(key);
 
   /// Loads the saves. Call when the app opens and after logging in or out.
   Future<void> load() {
@@ -86,7 +89,9 @@ class SavedPostsStore {
 
     // Posts that were deleted come back missing: forget them.
     final found = posts.map((post) => post.storageKey).toSet();
-    final kept = keys.value.where((key) => !_isServerId(key) || found.contains(key)).toSet();
+    final kept = keys.value
+        .where((key) => !_isServerId(key) || found.contains(key))
+        .toSet();
     if (kept.length != keys.value.length) {
       keys.value = kept;
       await _savePhoneList();
@@ -112,7 +117,8 @@ class SavedPostsStore {
       final result = await ApiService.setPostSaved(id, save);
       if (result['success'] != true) {
         _set(key, !save);
-        return result['message']?.toString() ?? 'Could not update saved posts. Please try again.';
+        return result['message']?.toString() ??
+            'Could not update saved posts. Please try again.';
       }
       return null;
     }

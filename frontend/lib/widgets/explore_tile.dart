@@ -38,12 +38,12 @@ class ExploreTile extends StatelessWidget {
     final badge = post.isSold
         ? 'Sold'
         : post.isRented
-            ? 'Rented'
-            : post.isExpired
-                ? 'Expired'
-                : isRental(post.deal)
-                    ? 'For rent'
-                    : '';
+        ? 'Rented'
+        : post.isExpired
+        ? 'Expired'
+        : isRental(post.deal)
+        ? 'For rent'
+        : '';
 
     return Semantics(
       button: true,
@@ -93,7 +93,11 @@ class ExploreTile extends StatelessWidget {
                               color: Colors.black54,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ),
                         ),
                       ),
@@ -115,9 +119,13 @@ class ExploreTile extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              isSaved
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_border_rounded,
                               size: 18,
-                              color: isSaved ? const Color(0xFFF59446) : Colors.white,
+                              color: isSaved
+                                  ? const Color(0xFFF59446)
+                                  : Colors.white,
                             ),
                           ),
                         ),
@@ -161,7 +169,10 @@ class ExploreTile extends StatelessWidget {
                   line,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -171,15 +182,84 @@ class ExploreTile extends StatelessWidget {
     );
   }
 
-  Widget _fallback() => Container(
-        color: post.color,
-        alignment: Alignment.center,
-        child: Icon(
-          PropertyIconHelper.getPropertyTypeIcon(post.type),
-          size: 36,
-          color: Colors.white.withValues(alpha: 0.85),
-        ),
-      );
+  Widget _fallback() {
+    final url = post.socialUrl.toLowerCase();
+    final platform = post.platform.toLowerCase();
+    final isInstagram = platform.contains('instagram') || url.contains('instagram.com');
+    final isFacebook = platform.contains('facebook') || url.contains('facebook.com');
+    final isYoutube = platform.contains('youtube') || url.contains('youtube.com') || url.contains('youtu.be');
+
+    final String label = isInstagram
+        ? 'Instagram Reel'
+        : isFacebook
+        ? 'Facebook Video'
+        : isYoutube
+        ? 'YouTube Video'
+        : post.type.trim().isNotEmpty
+        ? post.type.trim()
+        : 'Listing';
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: isInstagram
+            ? const LinearGradient(
+                colors: [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFFCB045)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : isFacebook
+            ? const LinearGradient(
+                colors: [Color(0xFF1877F2), Color(0xFF0056B3)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : isYoutube
+            ? const LinearGradient(
+                colors: [Color(0xFFE62117), Color(0xFF990000)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: (isInstagram || isFacebook || isYoutube) ? null : post.color,
+      ),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            isInstagram
+                ? Icons.camera_alt_rounded
+                : isFacebook
+                ? Icons.facebook_rounded
+                : isYoutube
+                ? Icons.play_circle_fill_rounded
+                : PropertyIconHelper.getPropertyTypeIcon(post.type),
+            size: 38,
+            color: Colors.white,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Tap for details',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 10,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _badge(String text) {
     final rent = text == 'For rent';
@@ -190,8 +270,8 @@ class ExploreTile extends StatelessWidget {
         color: rent
             ? null
             : text == 'Sold'
-                ? const Color(0xFFB91C1C)
-                : const Color(0xFF404040),
+            ? const Color(0xFFB91C1C)
+            : const Color(0xFF404040),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(

@@ -72,7 +72,8 @@ class _TermsDialogState extends State<_TermsDialog> {
     }
     setState(() {
       _saving = false;
-      _error = result['message']?.toString() ?? 'Could not save. Please try again.';
+      _error =
+          result['message']?.toString() ?? 'Could not save. Please try again.';
     });
   }
 
@@ -101,7 +102,10 @@ class _TermsDialogState extends State<_TermsDialog> {
             child: const Text('Read the Terms of Use'),
           ),
           if (_error != null)
-            Text(_error!, style: TextStyle(color: colors.error, fontSize: 12.5)),
+            Text(
+              _error!,
+              style: TextStyle(color: colors.error, fontSize: 12.5),
+            ),
         ],
       ),
       actions: [

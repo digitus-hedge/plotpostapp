@@ -73,7 +73,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final success = result['success'] == true;
     _showMessage(
       result['message']?.toString() ??
-          (success ? 'Your password has been reset.' : 'That code did not work.'),
+          (success
+              ? 'Your password has been reset.'
+              : 'That code did not work.'),
       success: success,
     );
     if (success) {

@@ -76,8 +76,9 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final mainLogo =
-        isDark ? 'assets/plotpost_logo_light.png' : 'assets/plotpost_logo_dark.png';
+    final mainLogo = isDark
+        ? 'assets/plotpost_logo_light.png'
+        : 'assets/plotpost_logo_dark.png';
     final createdByLogo = isDark ? 'assets/logo2.webp' : 'assets/logo1.webp';
 
     return Scaffold(
@@ -99,11 +100,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                     );
                   },
-                  child: Image.asset(
-                    mainLogo,
-                    height: 54,
-                    fit: BoxFit.contain,
-                  ),
+                  child: Image.asset(mainLogo, height: 54, fit: BoxFit.contain),
                 ),
               ),
             ),

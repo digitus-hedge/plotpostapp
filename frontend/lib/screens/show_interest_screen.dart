@@ -17,17 +17,12 @@ Future<void> openShowInterest(BuildContext context, PropertyPost post) async {
   if (!loggedIn || !context.mounted) return;
   // Sellers only hear from confirmed accounts.
   if (!await ensureEmailVerified(context) || !context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => ShowInterestScreen(post: post)),
-  );
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => ShowInterestScreen(post: post)));
 }
 
 class ShowInterestScreen extends StatefulWidget {
-  const ShowInterestScreen({
-    super.key,
-    required this.post,
-    this.onSubmitted,
-  });
+  const ShowInterestScreen({super.key, required this.post, this.onSubmitted});
 
   final PropertyPost post;
 

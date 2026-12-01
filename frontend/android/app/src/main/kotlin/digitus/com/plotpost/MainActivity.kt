@@ -1,4 +1,4 @@
-package com.example.plotpost
+package digitus.com.plotpost
 
 import io.flutter.embedding.android.FlutterActivity
 

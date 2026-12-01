@@ -9,8 +9,10 @@ import 'api_client.dart';
 import 'google_auth_service.dart';
 import 'push_service.dart';
 
-typedef PostPublisher =
-    Future<PropertyPost> Function(PropertyPost post, List<XFile> images);
+typedef PostPublisher = Future<PropertyPost> Function(
+  PropertyPost post,
+  List<XFile> images,
+);
 
 /// What the home feed asks the server for. Empty / default values mean
 /// "no filter".
@@ -505,7 +507,9 @@ class ApiService {
     // kept as they are, and each new photo is uploaded where it sits (so an
     // edit keeps the old photos and the cover you picked).
     bool isOnline(String path) =>
-        path.startsWith('data:image/') || path.startsWith('http://') || path.startsWith('https://');
+        path.startsWith('data:image/') ||
+        path.startsWith('http://') ||
+        path.startsWith('https://');
 
     Future<String> upload(XFile image) async {
       try {
@@ -533,13 +537,17 @@ class ApiService {
     }
 
     if (token == null || token.isEmpty) {
-      throw Exception('Please log in or sign up to publish your property listing.');
+      throw Exception(
+        'Please log in or sign up to publish your property listing.',
+      );
     }
 
     // The name shown on the post: empty means "use my account name", so a
     // later change of account name shows up on the post too.
     final accountName = ((await getUser())?['name'] ?? '').toString().trim();
-    final sellerName = post.seller.trim() == accountName ? '' : post.seller.trim();
+    final sellerName = post.seller.trim() == accountName
+        ? ''
+        : post.seller.trim();
 
     try {
       final body = {
@@ -558,11 +566,23 @@ class ApiService {
         'sellerName': sellerName,
         'video': post.video,
         'imageUrls': imageUrls,
+        // The uploaded video ("" = none; on edit, "" removes it).
+        'videoPublicId': post.videoPublicId,
       };
       const timeout = Duration(seconds: 60);
       final res = post.id == null
-          ? await ApiClient.post('/posts', body: body, auth: true, timeout: timeout)
-          : await ApiClient.put('/posts/${post.id}', body: body, auth: true, timeout: timeout);
+          ? await ApiClient.post(
+              '/posts',
+              body: body,
+              auth: true,
+              timeout: timeout,
+            )
+          : await ApiClient.put(
+              '/posts/${post.id}',
+              body: body,
+              auth: true,
+              timeout: timeout,
+            );
 
       final expectedStatusCode = post.id == null ? 201 : 200;
       if (res.statusCode != expectedStatusCode || !res.success) {
@@ -616,7 +636,10 @@ class ApiService {
   /// Marks your listing "active", "sold" or "rented". Sold and rented
   /// listings leave the feed; marking one active again shows it for 90 days.
   /// Returns {success, message}.
-  static Future<Map<String, dynamic>> setPostStatus(String postId, String status) async {
+  static Future<Map<String, dynamic>> setPostStatus(
+    String postId,
+    String status,
+  ) async {
     final res = await ApiClient.patch(
       '/posts/$postId/status',
       body: {'status': status},
@@ -636,7 +659,8 @@ class ApiService {
   static Future<int> getMyEnquiriesCount() async {
     if (!await isLoggedIn()) return 0;
     final res = await ApiClient.get('/enquiries/my', auth: true);
-    if (res.success && res.data['count'] is int) return res.data['count'] as int;
+    if (res.success && res.data['count'] is int)
+      return res.data['count'] as int;
     return 0;
   }
 
@@ -686,7 +710,9 @@ class ApiService {
     if (!res.success || res.data['posts'] is! List) {
       throw Exception(res.message);
     }
-    final list = _maps(res.data['posts'] as List).map(PropertyPost.fromJson).toList();
+    final list = _maps(res.data['posts'] as List)
+        .map(PropertyPost.fromJson)
+        .toList();
     return PostsPage(
       posts: list,
       page: _int(res.data['page'], page),
@@ -746,7 +772,11 @@ class ApiService {
   static Future<Map<String, dynamic>> signInWithGoogle() async {
     final google = await GoogleAuthService.getIdToken();
     if (google.idToken == null) {
-      return {'success': false, 'cancelled': google.cancelled, 'message': google.message};
+      return {
+        'success': false,
+        'cancelled': google.cancelled,
+        'message': google.message,
+      };
     }
     final res = await ApiClient.post(
       '/auth/google',
@@ -856,7 +886,10 @@ class ApiService {
     String? profileImage,
   }) async {
     if (!await isLoggedIn()) {
-      return {'success': false, 'message': 'Please log in to edit your profile.'};
+      return {
+        'success': false,
+        'message': 'Please log in to edit your profile.',
+      };
     }
     final res = await ApiClient.put(
       '/users/profile',
@@ -900,7 +933,11 @@ class ApiService {
   static Future<Map<String, dynamic>> updateSettings(
     Map<String, bool> settings,
   ) async {
-    final res = await ApiClient.patch('/users/settings', body: settings, auth: true);
+    final res = await ApiClient.patch(
+      '/users/settings',
+      body: settings,
+      auth: true,
+    );
     if (res.success && res.data['user'] is Map<String, dynamic>) {
       await ApiClient.saveUser(res.data['user'] as Map<String, dynamic>);
     }

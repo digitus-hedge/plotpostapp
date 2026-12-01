@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
+
 import '../models/property_post.dart';
 import '../services/api_service.dart';
 import 'login_prompt.dart';
 
 /// Shows the Report Post bottom sheet for a given [PropertyPost]. Reporting
 /// needs an account, so guests are asked to log in first.
-Future<void> showReportPostModal(BuildContext context, PropertyPost post) async {
+Future<void> showReportPostModal(
+  BuildContext context,
+  PropertyPost post,
+) async {
   final loggedIn = await ensureLoggedIn(
     context,
     title: 'Log in to report this listing',
-    message: 'Reports come from PlotPost accounts so we can review them properly.',
+    message:
+        'Reports come from PlotPost accounts so we can review them properly.',
   );
   if (!loggedIn || !context.mounted) return;
   await showModalBottomSheet<void>(
@@ -100,7 +105,8 @@ class _ReportPostModalState extends State<ReportPostModal> {
     if (result['success'] != true) {
       setState(() {
         _isSubmitting = false;
-        _error = result['message']?.toString() ??
+        _error =
+            result['message']?.toString() ??
             'Could not send the report. Please try again.';
       });
       return;
@@ -159,7 +165,9 @@ class _ReportPostModalState extends State<ReportPostModal> {
                 width: 38,
                 height: 4.5,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF383E4C) : const Color(0xFFD0D7DE),
+                  color: isDark
+                      ? const Color(0xFF383E4C)
+                      : const Color(0xFFD0D7DE),
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -266,17 +274,19 @@ class _ReportPostModalState extends State<ReportPostModal> {
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                                ? theme.colorScheme.primary.withValues(
+                                    alpha: 0.12,
+                                  )
                                 : (isDark
-                                    ? const Color(0xFF222630)
-                                    : const Color(0xFFF6F8FA)),
+                                      ? const Color(0xFF222630)
+                                      : const Color(0xFFF6F8FA)),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isSelected
                                   ? theme.colorScheme.primary
                                   : (isDark
-                                      ? const Color(0xFF2D3342)
-                                      : const Color(0xFFE2E8F0)),
+                                        ? const Color(0xFF2D3342)
+                                        : const Color(0xFFE2E8F0)),
                               width: isSelected ? 1.4 : 0.8,
                             ),
                           ),
@@ -311,7 +321,8 @@ class _ReportPostModalState extends State<ReportPostModal> {
                                       subtitle,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],

@@ -91,7 +91,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
   String get _name {
     final name = _text('name');
     if (name.isNotEmpty) return name;
-    return widget.initialName.trim().isEmpty ? 'Seller' : widget.initialName.trim();
+    return widget.initialName.trim().isEmpty
+        ? 'Seller'
+        : widget.initialName.trim();
   }
 
   Future<void> _load() async {
@@ -106,7 +108,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
         _user = user;
         _loading = false;
       });
-      await Future.wait([_loadListings(0, fresh: true), _loadListings(1, fresh: true)]);
+      await Future.wait([
+        _loadListings(0, fresh: true),
+        _loadListings(1, fresh: true),
+      ]);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -212,10 +217,18 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
     if (action == 'report') {
       await reportPerson(context, userId: widget.userId, name: _name);
     } else if (action == 'block') {
-      final blocked = await blockPerson(context, userId: widget.userId, name: _name);
+      final blocked = await blockPerson(
+        context,
+        userId: widget.userId,
+        name: _name,
+      );
       if (blocked) await _load();
     } else if (action == 'unblock') {
-      final unblocked = await unblockPerson(context, userId: widget.userId, name: _name);
+      final unblocked = await unblockPerson(
+        context,
+        userId: widget.userId,
+        name: _name,
+      );
       if (unblocked) await _load();
     }
   }
@@ -230,7 +243,11 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
   }
 
   static String _initialsOf(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'P';
     if (parts.length == 1) return parts[0][0].toUpperCase();
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
@@ -240,8 +257,18 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
     final date = iso == null ? null : DateTime.tryParse(iso);
     if (date == null) return '';
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final local = date.toLocal();
     return 'Member since ${months[local.month - 1]} ${local.year}';
@@ -296,36 +323,43 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
         ],
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: theme.colorScheme.primary))
+          ? Center(
+              child: CircularProgressIndicator(
+                color: theme.colorScheme.primary,
+              ),
+            )
           : _user == null
-              ? _errorView(theme)
-              : NestedScrollView(
-                  headerSliverBuilder: (context, _) => [
-                    SliverToBoxAdapter(child: _header(theme)),
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: _TabBarDelegate(
-                        TabBar(
-                          controller: _tabs,
-                          indicatorColor: theme.colorScheme.primary,
-                          indicatorWeight: 2,
-                          labelColor: theme.colorScheme.onSurface,
-                          unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                          labelStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                          tabs: [
-                            Tab(text: 'Live (${_stat('listings')})'),
-                            Tab(text: 'Sold / Rented (${_stat('soldOrRented')})'),
-                          ],
-                        ),
-                        theme.scaffoldBackgroundColor,
+          ? _errorView(theme)
+          : NestedScrollView(
+              headerSliverBuilder: (context, _) => [
+                SliverToBoxAdapter(child: _header(theme)),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _TabBarDelegate(
+                    TabBar(
+                      controller: _tabs,
+                      indicatorColor: theme.colorScheme.primary,
+                      indicatorWeight: 2,
+                      labelColor: theme.colorScheme.onSurface,
+                      unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                      labelStyle: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
+                      tabs: [
+                        Tab(text: 'Live (${_stat('listings')})'),
+                        Tab(text: 'Sold / Rented (${_stat('soldOrRented')})'),
+                      ],
                     ),
-                  ],
-                  body: TabBarView(
-                    controller: _tabs,
-                    children: [_listingsView(0, theme), _listingsView(1, theme)],
+                    theme.scaffoldBackgroundColor,
                   ),
                 ),
+              ],
+              body: TabBarView(
+                controller: _tabs,
+                children: [_listingsView(0, theme), _listingsView(1, theme)],
+              ),
+            ),
     );
   }
 
@@ -336,12 +370,19 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.person_off_outlined, size: 44, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.person_off_outlined,
+              size: 44,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 12),
             Text(
               _error ?? 'This account isn\'t available.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 14,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             OutlinedButton(onPressed: _load, child: const Text('Try again')),
@@ -370,7 +411,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
               CircleAvatar(
                 radius: 32,
                 backgroundColor: theme.colorScheme.primary,
-                backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
+                backgroundImage: photo.startsWith('http')
+                    ? NetworkImage(photo)
+                    : null,
                 child: photo.startsWith('http')
                     ? null
                     : Text(
@@ -404,7 +447,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: plotPostTextAccent(context, theme.colorScheme.primary),
+                          color: plotPostTextAccent(
+                            context,
+                            theme.colorScheme.primary,
+                          ),
                         ),
                       ),
                     ],
@@ -412,14 +458,21 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
                       const SizedBox(height: 3),
                       Row(
                         children: [
-                          Icon(Icons.location_on_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 3),
                           Flexible(
                             child: Text(
                               location,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11.5, color: theme.colorScheme.onSurfaceVariant),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
@@ -429,7 +482,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
                       const SizedBox(height: 3),
                       Text(
                         since,
-                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ],
@@ -441,15 +497,40 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
             const SizedBox(height: 12),
             Text(
               bio,
-              style: TextStyle(fontSize: 13, height: 1.45, color: theme.colorScheme.onSurface),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ],
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(child: _metric(theme, _stat('listings'), 'Live listings', Icons.home_work_outlined)),
-              Expanded(child: _metric(theme, _stat('soldOrRented'), 'Sold / rented', Icons.task_alt_rounded)),
-              Expanded(child: _metric(theme, _stat('followers'), 'Followers', Icons.people_outline_rounded)),
+              Expanded(
+                child: _metric(
+                  theme,
+                  _stat('listings'),
+                  'Live listings',
+                  Icons.home_work_outlined,
+                ),
+              ),
+              Expanded(
+                child: _metric(
+                  theme,
+                  _stat('soldOrRented'),
+                  'Sold / rented',
+                  Icons.task_alt_rounded,
+                ),
+              ),
+              Expanded(
+                child: _metric(
+                  theme,
+                  _stat('followers'),
+                  'Followers',
+                  Icons.people_outline_rounded,
+                ),
+              ),
             ],
           ),
           if (!_isYou) ...[
@@ -462,11 +543,19 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
                     child: _isFollowing
                         ? OutlinedButton(
                             onPressed: _followBusy ? null : _toggleFollow,
-                            child: const Text('Following', style: TextStyle(fontWeight: FontWeight.w800)),
+                            child: const Text(
+                              'Following',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
                           )
                         : FilledButton(
-                            onPressed: _followBusy || _blockedByMe ? null : _toggleFollow,
-                            child: const Text('Follow', style: TextStyle(fontWeight: FontWeight.w800)),
+                            onPressed: _followBusy || _blockedByMe
+                                ? null
+                                : _toggleFollow,
+                            child: const Text(
+                              'Follow',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
                           ),
                   ),
                 ),
@@ -476,8 +565,14 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
                     height: 44,
                     child: OutlinedButton.icon(
                       onPressed: _blockedByMe ? null : _openChat,
-                      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                      label: const Text('Message', style: TextStyle(fontWeight: FontWeight.w800)),
+                      icon: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 18,
+                      ),
+                      label: const Text(
+                        'Message',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ),
                 ),
@@ -499,14 +594,22 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
           const SizedBox(height: 4),
           Text(
             '$value',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -516,47 +619,64 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
   Widget _listingsView(int tab, ThemeData theme) {
     final list = _lists[tab];
     Widget message(IconData icon, String text, {Widget? action}) => ListView(
-          // Scrollable so pull-to-refresh still works.
-          children: [
-            const SizedBox(height: 60),
-            Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.5, color: theme.colorScheme.onSurfaceVariant),
-              ),
+      // Scrollable so pull-to-refresh still works.
+      children: [
+        const SizedBox(height: 60),
+        Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            if (action != null) ...[const SizedBox(height: 12), Center(child: action)],
-          ],
-        );
+          ),
+        ),
+        if (action != null) ...[
+          const SizedBox(height: 12),
+          Center(child: action),
+        ],
+      ],
+    );
 
     Widget content;
     if (_blockedByMe) {
       content = message(
         Icons.block_rounded,
         "You blocked $_name, so their listings are hidden.",
-        action: OutlinedButton(onPressed: () => _onMenu('unblock'), child: const Text('Unblock')),
+        action: OutlinedButton(
+          onPressed: () => _onMenu('unblock'),
+          child: const Text('Unblock'),
+        ),
       );
     } else if (!list.loaded && list.loading) {
-      content = Center(child: CircularProgressIndicator(color: theme.colorScheme.primary));
+      content = Center(
+        child: CircularProgressIndicator(color: theme.colorScheme.primary),
+      );
     } else if (list.error != null && list.posts.isEmpty) {
       content = message(
         Icons.wifi_off_rounded,
         list.error!,
-        action: OutlinedButton(onPressed: () => _loadListings(tab, fresh: true), child: const Text('Try again')),
+        action: OutlinedButton(
+          onPressed: () => _loadListings(tab, fresh: true),
+          child: const Text('Try again'),
+        ),
       );
     } else if (list.posts.isEmpty) {
       content = message(
         tab == 0 ? Icons.home_work_outlined : Icons.task_alt_rounded,
-        tab == 0 ? 'No live listings right now.' : 'No sold or rented listings yet.',
+        tab == 0
+            ? 'No live listings right now.'
+            : 'No sold or rented listings yet.',
       );
     } else {
       content = NotificationListener<ScrollNotification>(
         onNotification: (notification) {
-          if (notification.metrics.pixels > notification.metrics.maxScrollExtent - 400) {
+          if (notification.metrics.pixels >
+              notification.metrics.maxScrollExtent - 400) {
             _loadListings(tab);
           }
           return false;
@@ -591,7 +711,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen>
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
@@ -636,7 +758,11 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   double get maxExtent => tabBar.preferredSize.height;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     return Container(color: background, child: tabBar);
   }
 

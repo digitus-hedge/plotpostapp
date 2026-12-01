@@ -112,7 +112,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       if (upload['success'] != true) {
         setState(() => _isSaving = false);
-        _showError(upload['message']?.toString() ?? 'Could not upload the photo.');
+        _showError(
+          upload['message']?.toString() ?? 'Could not upload the photo.',
+        );
         return;
       }
       _remoteImageUrl = upload['imageUrl']?.toString() ?? _remoteImageUrl;
@@ -123,7 +125,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       if (removed['success'] != true) {
         setState(() => _isSaving = false);
-        _showError(removed['message']?.toString() ?? 'Could not remove the photo.');
+        _showError(
+          removed['message']?.toString() ?? 'Could not remove the photo.',
+        );
         return;
       }
       _remoteImageUrl = '';

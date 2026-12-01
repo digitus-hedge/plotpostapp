@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import 'api_service.dart';
 
 class PostService {
@@ -16,10 +18,7 @@ class PostService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-        body: jsonEncode({
-          'caption': caption,
-          'imageUrl': imageUrl,
-        }),
+        body: jsonEncode({'caption': caption, 'imageUrl': imageUrl}),
       );
 
       final data = jsonDecode(response.body);
@@ -37,9 +36,7 @@ class PostService {
   // Get all posts
   static Future<List<dynamic>> getPosts() async {
     try {
-      final response = await http.get(
-        Uri.parse('${ApiService.baseUrl}/posts'),
-      );
+      final response = await http.get(Uri.parse('${ApiService.baseUrl}/posts'));
 
       final data = jsonDecode(response.body);
 

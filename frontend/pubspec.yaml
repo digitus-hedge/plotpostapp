@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.3+4
 
 environment:
   sdk: ^3.13.3
@@ -47,6 +47,16 @@ dependencies:
   # google-services Gradle plugin (see PHASE3_STEP3_NOTES.md).
   firebase_core: ^5.1.0
   firebase_messaging: ^17.0.1
+  video_player: ^2.9.2
+  chewie: ^1.8.5
+  youtube_player_flutter: ^10.0.2
+  share_plus: ^10.1.4
+  visibility_detector: ^0.4.0+2
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
+  geolocator: ^14.0.1
+  geocoding: ^5.0.1
 
 dev_dependencies:
   flutter_test:
@@ -97,4 +107,9 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/plotpost_app_icon.png"
+  # Made from assets/app-icon.png (logo cut out, on pure white).
+  image_path: "assets/launcher/icon.png"
+  # Android 8+: white background + logo sized to stay inside every mask shape.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/launcher/icon_foreground.png"
+  adaptive_icon_foreground_inset: 0

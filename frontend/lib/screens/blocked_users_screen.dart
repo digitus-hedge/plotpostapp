@@ -34,9 +34,12 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     setState(() {
       _loading = false;
       if (result['success'] == true && result['users'] is List) {
-        _users = (result['users'] as List).whereType<Map<String, dynamic>>().toList();
+        _users = (result['users'] as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
       } else {
-        _error = result['message']?.toString() ?? 'Could not load blocked people.';
+        _error =
+            result['message']?.toString() ?? 'Could not load blocked people.';
       }
     });
   }
@@ -55,7 +58,11 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     return parts.map((p) => p[0]).take(2).join().toUpperCase();
   }
@@ -89,11 +96,12 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            failed
-                ? _error!
-                : 'People you block from a chat, a comment or a seller card show up here.',
+            failed ? _error! : 'People you block from a chat, a comment or a seller card show up here.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 13,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           if (failed) ...[
             const SizedBox(height: 14),
@@ -120,10 +128,15 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
           final photo = user['profileImage']?.toString() ?? '';
           return ListTile(
             leading: CircleAvatar(
-              backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null,
+              backgroundImage: photo.startsWith('http')
+                  ? NetworkImage(photo)
+                  : null,
               child: photo.startsWith('http') ? null : Text(_initials(name)),
             ),
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            title: Text(
+              name,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             trailing: OutlinedButton(
               onPressed: _busy.contains(id) ? null : () => _unblock(user),
               child: const Text('Unblock'),

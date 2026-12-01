@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../models/property_post.dart';
@@ -64,7 +65,9 @@ class _ProfileScreenState extends State<ProfileScreen>
     _phone = text('phone');
     _bio = text('bio');
     _agency = text('agency');
-    _role = text('designation').isNotEmpty ? text('designation') : text('profession');
+    _role = text('designation').isNotEmpty
+        ? text('designation')
+        : text('profession');
     final stats = user['stats'];
     if (stats is Map && stats['followers'] is num) {
       _followers = (stats['followers'] as num).toInt();
@@ -274,9 +277,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                                               style: TextStyle(
                                                 fontSize: 20,
                                                 fontWeight: FontWeight.w800,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onPrimary,
+                                                color:
+                                                    theme.colorScheme.onPrimary,
                                               ),
                                             ),
                                     ),
@@ -290,7 +292,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                                             children: [
                                               Flexible(
                                                 child: Text(
-                                                  _name.isEmpty ? 'Your profile' : _name,
+                                                  _name.isEmpty
+                                                      ? 'Your profile'
+                                                      : _name,
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -308,9 +312,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                 Icon(
                                                   Icons.verified_rounded,
                                                   size: 16,
-                                                  color: theme
-                                                      .colorScheme
-                                                      .primary,
+                                                  color:
+                                                      theme.colorScheme.primary,
                                                 ),
                                               ],
                                             ],
@@ -330,28 +333,28 @@ class _ProfileScreenState extends State<ProfileScreen>
                                             ),
                                           ],
                                           if (_location.isNotEmpty) ...[
-                                          const SizedBox(height: 3),
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                Icons.location_on_outlined,
-                                                size: 14,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                              const SizedBox(width: 3),
-                                              Text(
-                                                _location,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
+                                            const SizedBox(height: 3),
+                                            Row(
+                                              children: [
+                                                Icon(
+                                                  Icons.location_on_outlined,
+                                                  size: 14,
                                                   color: theme
                                                       .colorScheme
                                                       .onSurfaceVariant,
                                                 ),
-                                              ),
-                                            ],
-                                          ),
+                                                const SizedBox(width: 3),
+                                                Text(
+                                                  _location,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ],
                                         ],
                                       ),
@@ -400,18 +403,28 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 Material(
                                   color: Colors.transparent,
                                   child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
-                                      side: BorderSide(color: theme.colorScheme.outline),
+                                      side: BorderSide(
+                                        color: theme.colorScheme.outline,
+                                      ),
                                     ),
                                     leading: Icon(
                                       Icons.mark_chat_unread_outlined,
-                                      color: plotPostTextAccent(context, theme.colorScheme.primary),
+                                      color: plotPostTextAccent(
+                                        context,
+                                        theme.colorScheme.primary,
+                                      ),
                                     ),
                                     title: const Text(
                                       'Inquiries from buyers',
-                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     trailing: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -425,11 +438,18 @@ class _ProfileScreenState extends State<ProfileScreen>
                                           ),
                                         ),
                                         const SizedBox(width: 4),
-                                        Icon(Icons.chevron_right_rounded, color: theme.colorScheme.onSurfaceVariant),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
                                       ],
                                     ),
                                     onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute(builder: (_) => const InquiriesScreen()),
+                                      MaterialPageRoute(
+                                        builder: (_) => const InquiriesScreen(),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -505,21 +525,26 @@ class _ProfileScreenState extends State<ProfileScreen>
                             children: [
                               EmptyState(
                                 icon: Icons.add_home_work_outlined,
-                                title: _isLoading ? 'Loading your listings…' : 'No listings yet',
+                                title: _isLoading
+                                    ? 'Loading your listings…'
+                                    : 'No listings yet',
                                 message: 'Post your first property and buyers in your area will see it on Home.',
-                                actionLabel: _isLoading ? null : 'Post your first property',
+                                actionLabel: _isLoading
+                                    ? null
+                                    : 'Post your first property',
                                 onAction: _openCreatePost,
                               ),
                             ],
                           )
                         : GridView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 16,
-                              crossAxisSpacing: 12,
-                              childAspectRatio: exploreTileAspectRatio,
-                            ),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 16,
+                                  crossAxisSpacing: 12,
+                                  childAspectRatio: exploreTileAspectRatio,
+                                ),
                             itemCount: allUserPosts.length,
                             itemBuilder: (context, index) {
                               final post = allUserPosts[index];
@@ -551,9 +576,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                       _buildInfoTile(
                         'Office / Agency',
                         _orNotAdded(
-                          [_agency, _location]
-                              .where((s) => s.trim().isNotEmpty)
-                              .join(', '),
+                          [
+                            _agency,
+                            _location,
+                          ].where((s) => s.trim().isNotEmpty).join(', '),
                         ),
                         Icons.business_outlined,
                         theme,

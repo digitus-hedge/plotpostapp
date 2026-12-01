@@ -3,7 +3,11 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 /// Result of asking Google for an ID token.
 class GoogleTokenResult {
-  const GoogleTokenResult({this.idToken, this.cancelled = false, this.message = ''});
+  const GoogleTokenResult({
+    this.idToken,
+    this.cancelled = false,
+    this.message = '',
+  });
 
   final String? idToken;
   final bool cancelled;
@@ -39,7 +43,9 @@ class GoogleAuthService {
       );
     }
     if (serverClientId.isEmpty) {
-      return const GoogleTokenResult(message: 'Google sign-in is not set up yet.');
+      return const GoogleTokenResult(
+        message: 'Google sign-in is not set up yet.',
+      );
     }
     try {
       await _ensureInitialized();
@@ -58,7 +64,10 @@ class GoogleAuthService {
       return GoogleTokenResult(idToken: idToken);
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
-        return const GoogleTokenResult(cancelled: true, message: 'Sign-in cancelled.');
+        return const GoogleTokenResult(
+          cancelled: true,
+          message: 'Sign-in cancelled.',
+        );
       }
       return const GoogleTokenResult(
         message: 'Google sign-in failed. Please try again.',

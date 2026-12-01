@@ -34,7 +34,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       return;
     }
     if (result['cancelled'] == true) return;
-    _showInfo(context, result['message']?.toString() ?? 'Google sign-in failed.');
+    _showInfo(
+      context,
+      result['message']?.toString() ?? 'Google sign-in failed.',
+    );
   }
 
   @override
@@ -50,13 +53,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                Image.asset(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? 'assets/plotpost_logo_light.png'
-                      : 'assets/plotpost_logo_dark.png',
-                  height: 50,
-                  fit: BoxFit.contain,
-                ),
+                  Image.asset(
+                    Theme.of(context).brightness == Brightness.dark
+                        ? 'assets/plotpost_logo_light.png'
+                        : 'assets/plotpost_logo_dark.png',
+                    height: 50,
+                    fit: BoxFit.contain,
+                  ),
                   const SizedBox(height: 9),
                   Text(
                     'Discover. Connect. Share.',

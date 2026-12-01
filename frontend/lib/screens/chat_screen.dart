@@ -52,7 +52,9 @@ class ChatMessage {
     final dt = DateTime.tryParse(iso);
     if (dt == null) return iso;
     final local = dt.toLocal();
-    final hour = local.hour > 12 ? local.hour - 12 : (local.hour == 0 ? 12 : local.hour);
+    final hour = local.hour > 12
+        ? local.hour - 12
+        : (local.hour == 0 ? 12 : local.hour);
     final minute = local.minute.toString().padLeft(2, '0');
     final ampm = local.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $ampm';
@@ -123,7 +125,11 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!_isServerChat) {
       if (widget.initialMessage.isNotEmpty && _messages.isEmpty) {
         _messages.add(
-          ChatMessage(text: widget.initialMessage, isMe: false, time: 'Just now'),
+          ChatMessage(
+            text: widget.initialMessage,
+            isMe: false,
+            time: 'Just now',
+          ),
         );
       }
       setState(() => _isLoading = false);
@@ -207,7 +213,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _polling = true;
     try {
       final res = await ApiService.getChatMessages(chatId, afterId: lastId);
-      if (!mounted || res['success'] != true || res['messages'] is! List) return;
+      if (!mounted || res['success'] != true || res['messages'] is! List)
+        return;
       final fresh = (res['messages'] as List)
           .whereType<Map<String, dynamic>>()
           .map(ChatMessage.fromJson)
@@ -264,11 +271,16 @@ class _ChatScreenState extends State<ChatScreen> {
     if (error == null && chatId != null) {
       // The first message from a property page carries the property card.
       final aboutPost = _messages.isEmpty ? widget.post?.id : null;
-      final res = await ApiService.sendChatMessage(chatId, text, postId: aboutPost);
+      final res = await ApiService.sendChatMessage(
+        chatId,
+        text,
+        postId: aboutPost,
+      );
       if (res['success'] == true) {
         await _fetchNewMessages();
       } else {
-        error = res['message']?.toString() ?? 'Message not sent. Please try again.';
+        error =
+            res['message']?.toString() ?? 'Message not sent. Please try again.';
       }
     }
 
@@ -288,7 +300,11 @@ class _ChatScreenState extends State<ChatScreen> {
     if (action == 'report') {
       await reportPerson(context, userId: userId, name: widget.userName);
     } else if (action == 'block') {
-      final done = await blockPerson(context, userId: userId, name: widget.userName);
+      final done = await blockPerson(
+        context,
+        userId: userId,
+        name: widget.userName,
+      );
       if (done && mounted) {
         setState(() {
           _blockedByMe = true;
@@ -296,7 +312,11 @@ class _ChatScreenState extends State<ChatScreen> {
         });
       }
     } else if (action == 'unblock') {
-      final done = await unblockPerson(context, userId: userId, name: widget.userName);
+      final done = await unblockPerson(
+        context,
+        userId: userId,
+        name: widget.userName,
+      );
       if (done && mounted) {
         setState(() => _blockedByMe = false);
         _fetchNewMessages();
@@ -473,87 +493,90 @@ class _ChatScreenState extends State<ChatScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _error!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              FilledButton.icon(
-                                onPressed: _initChat,
-                                icon: const Icon(Icons.refresh_rounded, size: 18),
-                                label: const Text('Retry'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                : _messages.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No messages yet. Say hello!',
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 13,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        // Newest at the bottom, and the list opens there.
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        itemCount: _messages.length,
-                        itemBuilder: (context, index) {
-                          final msg = _messages[_messages.length - 1 - index];
-                          return Align(
-                            alignment: msg.isMe
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(vertical: 4),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              constraints: BoxConstraints(
-                                maxWidth: MediaQuery.of(context).size.width * 0.72,
-                              ),
-                              decoration: BoxDecoration(
-                                color: msg.isMe
-                                    ? theme.colorScheme.primary
-                                    : (isDark
-                                          ? const Color(0xFF262626)
-                                          : const Color(0xFFEFEFEF)),
-                                borderRadius: BorderRadius.only(
-                                  topLeft: const Radius.circular(18),
-                                  topRight: const Radius.circular(18),
-                                  bottomLeft: Radius.circular(msg.isMe ? 18 : 4),
-                                  bottomRight: Radius.circular(msg.isMe ? 4 : 18),
-                                ),
-                              ),
-                              child: Text(
-                                msg.text,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  height: 1.3,
-                                  color: msg.isMe
-                                      ? theme.colorScheme.onPrimary
-                                      : theme.colorScheme.onSurface,
-                                ),
-                              ),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 13,
                             ),
-                          );
-                        },
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _initChat,
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Retry'),
+                          ),
+                        ],
                       ),
+                    ),
+                  )
+                : _messages.isEmpty
+                ? Center(
+                    child: Text(
+                      'No messages yet. Say hello!',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    // Newest at the bottom, and the list opens there.
+                    reverse: true,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = _messages[_messages.length - 1 - index];
+                      return Align(
+                        alignment: msg.isMe
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.72,
+                          ),
+                          decoration: BoxDecoration(
+                            color: msg.isMe
+                                ? theme.colorScheme.primary
+                                : (isDark
+                                      ? const Color(0xFF262626)
+                                      : const Color(0xFFEFEFEF)),
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(18),
+                              topRight: const Radius.circular(18),
+                              bottomLeft: Radius.circular(msg.isMe ? 18 : 4),
+                              bottomRight: Radius.circular(msg.isMe ? 4 : 18),
+                            ),
+                          ),
+                          child: Text(
+                            msg.text,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              height: 1.3,
+                              color: msg.isMe
+                                  ? theme.colorScheme.onPrimary
+                                  : theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
 
           // Chat Input Bar

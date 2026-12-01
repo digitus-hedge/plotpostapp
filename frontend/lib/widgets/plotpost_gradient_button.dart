@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 
 class PlotPostGradientButton extends StatelessWidget {
@@ -25,9 +26,7 @@ class PlotPostGradientButton extends StatelessWidget {
       width: double.infinity,
       height: height,
       decoration: BoxDecoration(
-        gradient: isDisabled
-            ? null
-            : plotPostPrimaryGradient,
+        gradient: isDisabled ? null : plotPostPrimaryGradient,
         color: isDisabled ? Theme.of(context).disabledColor : null,
         borderRadius: BorderRadius.circular(borderRadius),
         boxShadow: isDisabled

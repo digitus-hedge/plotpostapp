@@ -25,10 +25,10 @@ class ApiResponse {
 
   /// The same map shape the screens already use: success + message + data.
   Map<String, dynamic> toMap() => {
-        ...data,
-        'success': success,
-        'message': message,
-      };
+    ...data,
+    'success': success,
+    'message': message,
+  };
 }
 
 /// One place for the server address, timeouts, login tokens and error
@@ -45,18 +45,18 @@ class ApiClient {
     'API_BASE_URL',
   );
 
-  /// Set this to the Railway URL (ending in /api) after the first deploy, so
-  /// release builds work without --dart-define. Leave empty until then.
-  static const String productionBaseUrl = '';
+  /// Production server URL for PlotPost backend
+  static const String productionBaseUrl =
+      'https://plotpost.hedge-group.com/api';
 
   static String get baseUrl {
     if (_configuredBaseUrl.isNotEmpty) {
       return _configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');
     }
-    if (kReleaseMode && productionBaseUrl.isNotEmpty) {
+    if (productionBaseUrl.isNotEmpty) {
       return productionBaseUrl.replaceFirst(RegExp(r'/+$'), '');
     }
-    // Local development only.
+    // Local Node.js server development defaults on port 5000
     if (kIsWeb) return 'http://localhost:5000/api';
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:5000/api';
@@ -126,30 +126,26 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = false,
     Duration? timeout,
-  }) =>
-      _send('POST', path, body: body, auth: auth, timeout: timeout);
+  }) => _send('POST', path, body: body, auth: auth, timeout: timeout);
 
   static Future<ApiResponse> put(
     String path, {
     Map<String, dynamic>? body,
     bool auth = false,
     Duration? timeout,
-  }) =>
-      _send('PUT', path, body: body, auth: auth, timeout: timeout);
+  }) => _send('PUT', path, body: body, auth: auth, timeout: timeout);
 
   static Future<ApiResponse> patch(
     String path, {
     Map<String, dynamic>? body,
     bool auth = false,
-  }) =>
-      _send('PATCH', path, body: body, auth: auth);
+  }) => _send('PATCH', path, body: body, auth: auth);
 
   static Future<ApiResponse> delete(
     String path, {
     Map<String, dynamic>? body,
     bool auth = false,
-  }) =>
-      _send('DELETE', path, body: body, auth: auth);
+  }) => _send('DELETE', path, body: body, auth: auth);
 
   /// Uploads one image as multipart field "image".
   static Future<ApiResponse> uploadImage(
@@ -266,12 +262,13 @@ class ApiClient {
       // Non-JSON body (e.g. a proxy error page); handled below.
     }
     final ok = response.statusCode >= 200 && response.statusCode < 300;
-    final message = data['message']?.toString() ??
+    final message =
+        data['message']?.toString() ??
         (ok
             ? 'Done.'
             : response.statusCode >= 500
-                ? 'The server had a problem. Please try again in a moment.'
-                : 'Request failed (HTTP ${response.statusCode}).');
+            ? 'The server had a problem. Please try again in a moment.'
+            : 'Request failed (HTTP ${response.statusCode}).');
     return ApiResponse(
       statusCode: response.statusCode,
       data: data,

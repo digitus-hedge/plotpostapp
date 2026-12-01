@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/kerala_locations.dart';
+import '../services/current_area.dart';
 import '../models/property_post.dart';
 import '../services/api_service.dart';
 import '../services/push_service.dart';
@@ -62,6 +63,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   bool _followingLoaded = false;
   bool? _followingLoggedIn;
   String? _followingError;
+
   /// Empty = all of Kozhikode (no locality filter).
   String locality = '';
   String searchQuery = '';
@@ -170,7 +172,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
       });
     }
     try {
-      final page = await ApiService.getPosts(limit: 30, filters: const FeedFilters(feed: 'following'));
+      final page = await ApiService.getPosts(
+        limit: 30,
+        filters: const FeedFilters(feed: 'following'),
+      );
       if (!mounted) return;
       setState(() {
         _followingPosts
@@ -204,9 +209,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   Future<void> _openNotifications() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
     _loadUnread();
   }
 
@@ -254,17 +258,17 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   /// What the feed asks the server for right now.
   FeedFilters get _filters => _feedFiltersFor((
-        platform: activePlatform,
-        deal: selectedDeal,
-        types: selectedTypes,
-        locality: locality,
-        priceRange: _priceRange,
-        videoOnly: _videoOnly,
-        minBedrooms: _minBedrooms,
-        minArea: _minArea,
-        maxArea: _maxArea,
-        areaUnit: _areaUnit,
-      ));
+    platform: activePlatform,
+    deal: selectedDeal,
+    types: selectedTypes,
+    locality: locality,
+    priceRange: _priceRange,
+    videoOnly: _videoOnly,
+    minBedrooms: _minBedrooms,
+    minArea: _minArea,
+    maxArea: _maxArea,
+    areaUnit: _areaUnit,
+  ));
 
   /// The server query for a set of filter choices, plus the search words.
   FeedFilters _feedFiltersFor(_FilterChoice choice) {
@@ -279,12 +283,18 @@ class _BrowseScreenState extends State<BrowseScreen> {
       query: searchQuery,
       types: choice.types,
       deal: choice.deal,
-      minPrice: usePrice && price.start > _anyPrice.start ? (price.start * 100000).round() : null,
-      maxPrice: usePrice && price.end < _anyPrice.end ? (price.end * 100000).round() : null,
+      minPrice: usePrice && price.start > _anyPrice.start
+          ? (price.start * 100000).round()
+          : null,
+      maxPrice: usePrice && price.end < _anyPrice.end
+          ? (price.end * 100000).round()
+          : null,
       videoOnly: choice.videoOnly,
       minBedrooms: choice.minBedrooms,
       minArea: minArea == null ? null : toSquareFeet(minArea, choice.areaUnit),
-      maxArea: maxArea == null ? null : toSquareFeet(maxArea, choice.areaUnit, roundUp: true),
+      maxArea: maxArea == null
+          ? null
+          : toSquareFeet(maxArea, choice.areaUnit, roundUp: true),
     );
   }
 
@@ -296,12 +306,14 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return (
       platform: result['platform'] as String? ?? 'All',
       deal: result['deal'] as String? ?? 'Any',
-      types: Set<String>.from(result['types'] as Set<String>? ?? const <String>{}),
+      types: Set<String>.from(
+        result['types'] as Set<String>? ?? const <String>{},
+      ),
       locality: newLocality == allOf(defaultDistrict)
           ? ''
           : newLocality == allOf(district)
-              ? district
-              : newLocality,
+          ? district
+          : newLocality,
       priceRange: result['priceRange'] as RangeValues? ?? _anyPrice,
       videoOnly: result['videoOnly'] == true,
       minBedrooms: result['minBedrooms'] as int? ?? 0,
@@ -315,7 +327,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
   /// button count). Null if the server can't be reached.
   Future<int?> _countMatches(Map<String, dynamic> result) async {
     try {
-      final page = await ApiService.getPosts(limit: 1, filters: _feedFiltersFor(_choiceFrom(result)));
+      final page = await ApiService.getPosts(
+        limit: 1,
+        filters: _feedFiltersFor(_choiceFrom(result)),
+      );
       return page.total;
     } catch (_) {
       return null;
@@ -387,7 +402,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
   /// Loads the next page when the list is close to the bottom.
   bool _onFeedScroll(ScrollNotification notification) {
     // Only scrolls by the user (not layout changes) load more.
-    final scrolled = notification is ScrollUpdateNotification ||
+    final scrolled =
+        notification is ScrollUpdateNotification ||
         notification is ScrollEndNotification;
     if (scrolled &&
         notification.metrics.axis == Axis.vertical &&
@@ -447,7 +463,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 Text(
                   "That's every listing in $place for now.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -641,89 +660,91 @@ class _BrowseScreenState extends State<BrowseScreen> {
         child: NotificationListener<ScrollNotification>(
           onNotification: _onFeedScroll,
           child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            _topBarSliver(),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _feedTabToggle(),
-                    const SizedBox(height: 14),
-                    // Areas. Property type, price and the rest are in Filters (Explore).
-                    _localityPills(),
-                  ],
-                ),
-              ),
-            ),
-            if (feedStatus != null)
-              feedStatus
-            else if (filtered.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 48,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant
-                              .withValues(alpha: .65),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No matching posts found',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Try another keyword, property type or area.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextButton(
-                          onPressed: _clearSearchAndFilters,
-                          child: const Text('Clear search and filters'),
-                        ),
-                      ],
-                    ),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              _topBarSliver(),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _feedTabToggle(),
+                      const SizedBox(height: 14),
+                      // Areas. Property type, price and the rest are in Filters (Explore).
+                      _localityPills(),
+                    ],
                   ),
                 ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(0, 0, 0, 20),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final post = filtered[index];
-                    return PropertyPostCard(
-                      key: ValueKey(post.storageKey),
-                      post: post,
-                      isSaved: _isSaved(post),
-                      onTap: () => _showPost(post),
-                      onToggleSaved: () => _toggleSaved(post),
-                    );
-                  }, childCount: filtered.length),
-                ),
               ),
-            _feedFooter(),
-          ],
-        ),
+              if (feedStatus != null)
+                feedStatus
+              else if (filtered.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 48,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant
+                                .withValues(alpha: .65),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No matching posts found',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Try another keyword, property type or area.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextButton(
+                            onPressed: _clearSearchAndFilters,
+                            child: const Text('Clear search and filters'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 0, 20),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate((context, index) {
+                      final post = filtered[index];
+                      return PropertyPostCard(
+                        key: ValueKey(post.storageKey),
+                        post: post,
+                        isSaved: _isSaved(post),
+                        onTap: () => _showPost(post),
+                        onToggleSaved: () => _toggleSaved(post),
+                      );
+                    }, childCount: filtered.length),
+                  ),
+                ),
+              _feedFooter(),
+            ],
+          ),
         ),
       );
     }
@@ -753,7 +774,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
       centerTitle: true,
       // The PlotPost logo, in the middle. Light logo on dark, dark on light.
       title: Image.asset(
-        dark ? 'assets/plotpost_logo_light.png' : 'assets/plotpost_logo_dark.png',
+        dark
+            ? 'assets/plotpost_logo_light.png'
+            : 'assets/plotpost_logo_dark.png',
         height: 28,
         fit: BoxFit.contain,
         semanticLabel: 'PlotPost',
@@ -770,20 +793,29 @@ class _BrowseScreenState extends State<BrowseScreen> {
       actions: [
         IconButton(
           tooltip: 'Messages',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const MessagesScreen()),
+          onPressed: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const MessagesScreen())),
+          icon: Icon(
+            Icons.forum_outlined,
+            size: 23,
+            color: colors.onSurface,
           ),
-          icon: Icon(Icons.chat_bubble_outline_rounded, size: 22, color: colors.onSurface),
         ),
         IconButton(
-          tooltip: _unread > 0 ? 'Notifications, $_unread unread' : 'Notifications',
+          tooltip: _unread > 0
+              ? 'Notifications, $_unread unread'
+              : 'Notifications',
           onPressed: _openNotifications,
           icon: Badge(
             isLabelVisible: _unread > 0,
             label: Text(_unread > 99 ? '99+' : '$_unread'),
             backgroundColor: const Color(0xFFEF4444),
             textColor: Colors.white,
-            child: Icon(Icons.notifications_none_rounded, size: 24, color: colors.onSurface),
+            child: Icon(
+              Icons.notifications_none_rounded,
+              size: 24,
+              color: colors.onSurface,
+            ),
           ),
         ),
         const SizedBox(width: 4),
@@ -817,7 +849,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(9),
                 boxShadow: selected && !dark
-                    ? const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))]
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x14000000),
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ]
                     : null,
               ),
               child: Text(
@@ -839,9 +877,17 @@ class _BrowseScreenState extends State<BrowseScreen> {
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFEFEAE3),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: dark ? const Color(0x14FFFFFF) : Colors.transparent),
+        border: Border.all(
+          color: dark ? const Color(0x14FFFFFF) : Colors.transparent,
+        ),
       ),
-      child: Row(children: [option('Nearby'), const SizedBox(width: 4), option('Following')]),
+      child: Row(
+        children: [
+          option('Nearby'),
+          const SizedBox(width: 4),
+          option('Following'),
+        ],
+      ),
     );
   }
 
@@ -862,7 +908,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
       ..._homeLocalities,
       if (locality.isNotEmpty && !_homeLocalities.contains(locality)) locality,
     ];
-    Widget pill(String label, bool selected, VoidCallback onTap, {IconData? icon}) {
+    Widget pill(
+      String label,
+      bool selected,
+      VoidCallback onTap, {
+      IconData? icon,
+    }) {
       return Padding(
         padding: const EdgeInsets.only(right: 6),
         child: Semantics(
@@ -901,7 +952,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? theme.scaffoldBackgroundColor : colors.onSurface.withValues(alpha: 0.85),
+                      color: selected
+                          ? theme.scaffoldBackgroundColor
+                          : colors.onSurface.withValues(alpha: 0.85),
                     ),
                   ),
                 ],
@@ -1039,7 +1092,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     SizedBox(
                       height: 92,
                       child: _loadingSellers
-                          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : ListView(
                               scrollDirection: Axis.horizontal,
                               children: [
@@ -1062,14 +1117,24 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   /// One suggested seller: tap the photo for their profile; the round
   /// button follows or unfollows.
-  Widget _sellerChip(Map<String, dynamic> seller, ThemeData theme, bool isDark) {
+  Widget _sellerChip(
+    Map<String, dynamic> seller,
+    ThemeData theme,
+    bool isDark,
+  ) {
     final name = seller['name']?.toString() ?? '';
-    final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
     final initials = parts.isEmpty
         ? 'P'
-        : (parts.length > 1 ? '${parts[0][0]}${parts[1][0]}' : parts[0][0]).toUpperCase();
+        : (parts.length > 1 ? '${parts[0][0]}${parts[1][0]}' : parts[0][0])
+              .toUpperCase();
     final isFollowing = _followedSellers.contains(name);
-    final sellerId = seller['_id']?.toString() ?? seller['id']?.toString() ?? '';
+    final sellerId =
+        seller['_id']?.toString() ?? seller['id']?.toString() ?? '';
     return SizedBox(
       width: 76,
       child: Column(
@@ -1085,12 +1150,18 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   onTap: sellerId.isEmpty
                       ? null
                       : () async {
-                          await openSellerProfile(context, userId: sellerId, name: name);
+                          await openSellerProfile(
+                            context,
+                            userId: sellerId,
+                            name: name,
+                          );
                           if (mounted) _loadSuggestedSellers();
                         },
                   child: CircleAvatar(
                     radius: 26,
-                    backgroundColor: isDark ? const Color(0xFF242424) : const Color(0xFFF3EFE9),
+                    backgroundColor: isDark
+                        ? const Color(0xFF242424)
+                        : const Color(0xFFF3EFE9),
                     child: Text(
                       initials,
                       style: TextStyle(
@@ -1115,12 +1186,17 @@ class _BrowseScreenState extends State<BrowseScreen> {
                       gradient: isFollowing ? null : plotPostPrimaryGradient,
                       color: isFollowing ? theme.colorScheme.surface : null,
                       shape: BoxShape.circle,
-                      border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+                      border: Border.all(
+                        color: theme.scaffoldBackgroundColor,
+                        width: 2,
+                      ),
                     ),
                     child: Icon(
                       isFollowing ? Icons.check_rounded : Icons.add_rounded,
                       size: 14,
-                      color: isFollowing ? theme.colorScheme.onSurface : plotPostOnAccent,
+                      color: isFollowing
+                          ? theme.colorScheme.onSurface
+                          : plotPostOnAccent,
                     ),
                   ),
                 ),
@@ -1166,7 +1242,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
           foregroundColor: colors.onSurfaceVariant,
           disabledForegroundColor: colors.onSurface,
           backgroundColor: Colors.transparent,
-          disabledBackgroundColor: dark ? const Color(0xFF2A2A2A) : const Color(0xFFEFEAE3),
+          disabledBackgroundColor: dark
+              ? const Color(0xFF2A2A2A)
+              : const Color(0xFFEFEAE3),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
         ),
       );
@@ -1199,12 +1277,20 @@ class _BrowseScreenState extends State<BrowseScreen> {
                             textInputAction: TextInputAction.search,
                             decoration: InputDecoration(
                               hintText: 'Search places, types or sellers',
-                              prefixIcon: Icon(Icons.search_rounded, color: colors.onSurfaceVariant, size: 20),
+                              prefixIcon: Icon(
+                                Icons.search_rounded,
+                                color: colors.onSurfaceVariant,
+                                size: 20,
+                              ),
                               suffixIcon: searchQuery.isEmpty
                                   ? null
                                   : IconButton(
                                       tooltip: 'Clear search',
-                                      icon: Icon(Icons.close_rounded, color: colors.onSurfaceVariant, size: 18),
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        color: colors.onSurfaceVariant,
+                                        size: 18,
+                                      ),
                                       onPressed: () {
                                         _searchController.clear();
                                         _onSearchChanged('');
@@ -1212,14 +1298,19 @@ class _BrowseScreenState extends State<BrowseScreen> {
                                     ),
                               filled: true,
                               fillColor: field,
-                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide(color: hairline),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(color: colors.primary, width: 1.4),
+                                borderSide: BorderSide(
+                                  color: colors.primary,
+                                  width: 1.4,
+                                ),
                               ),
                             ),
                           ),
@@ -1229,19 +1320,31 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           width: 48,
                           height: 48,
                           child: IconButton(
-                            tooltip: active.isEmpty ? 'Filters' : 'Filters, ${active.length} on',
+                            tooltip: active.isEmpty
+                                ? 'Filters'
+                                : 'Filters, ${active.length} on',
                             onPressed: _showFilters,
                             style: IconButton.styleFrom(
                               backgroundColor: field,
-                              side: BorderSide(color: active.isEmpty ? hairline : colors.primary),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              side: BorderSide(
+                                color: active.isEmpty
+                                    ? hairline
+                                    : colors.primary,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                             icon: Badge(
                               isLabelVisible: active.isNotEmpty,
                               label: Text('${active.length}'),
                               backgroundColor: colors.primary,
                               textColor: plotPostOnAccent,
-                              child: Icon(Icons.tune_rounded, size: 20, color: colors.onSurface),
+                              child: Icon(
+                                Icons.tune_rounded,
+                                size: 20,
+                                color: colors.onSurface,
+                              ),
                             ),
                           ),
                         ),
@@ -1260,17 +1363,31 @@ class _BrowseScreenState extends State<BrowseScreen> {
                                 child: InputChip(
                                   label: Text(filter.label),
                                   onDeleted: filter.remove,
-                                  deleteButtonTooltipMessage: 'Remove ${filter.label}',
-                                  deleteIcon: const Icon(Icons.close_rounded, size: 16),
+                                  deleteButtonTooltipMessage:
+                                      'Remove ${filter.label}',
+                                  deleteIcon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                  ),
                                   onPressed: _showFilters,
                                   visualDensity: VisualDensity.compact,
-                                  materialTapTargetSize: MaterialTapTargetSize.padded,
-                                  backgroundColor: colors.primary.withValues(alpha: dark ? 0.16 : 0.10),
-                                  side: BorderSide(color: colors.primary.withValues(alpha: 0.6)),
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  backgroundColor: colors.primary.withValues(
+                                    alpha: dark ? 0.16 : 0.10,
+                                  ),
+                                  side: BorderSide(
+                                    color: colors.primary.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                  ),
                                   labelStyle: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: plotPostTextAccent(context, colors.primary),
+                                    color: plotPostTextAccent(
+                                      context,
+                                      colors.primary,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1291,8 +1408,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
                             _feedLoading && _feedPosts.isEmpty
                                 ? 'Searching…'
                                 : _feedTotal == 1
-                                    ? '1 property'
-                                    : '$_feedTotal properties',
+                                ? '1 property'
+                                : '$_feedTotal properties',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -1310,7 +1427,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           child: Row(
                             children: [
                               viewSwitch(true, Icons.grid_view_rounded, 'Grid'),
-                              viewSwitch(false, Icons.view_agenda_outlined, 'List'),
+                              viewSwitch(
+                                false,
+                                Icons.view_agenda_outlined,
+                                'List',
+                              ),
                             ],
                           ),
                         ),
@@ -1334,18 +1455,27 @@ class _BrowseScreenState extends State<BrowseScreen> {
                         Icon(
                           Icons.search_off_rounded,
                           size: 44,
-                          color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+                          color: colors.onSurfaceVariant.withValues(
+                            alpha: 0.65,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(
                           'No matching properties',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: colors.onSurface),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: colors.onSurface,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Try another word, or remove a filter.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colors.onSurfaceVariant,
+                          ),
                         ),
                         if (active.isNotEmpty || searchQuery.isNotEmpty) ...[
                           const SizedBox(height: 14),
@@ -1417,12 +1547,16 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
     final filters = <({String label, VoidCallback remove})>[];
     if (selectedDeal != 'Any') {
-      filters.add((label: selectedDeal, remove: () => change(() => selectedDeal = 'Any')));
+      filters.add((
+        label: selectedDeal,
+        remove: () => change(() => selectedDeal = 'Any'),
+      ));
     }
     for (final type in selectedTypes) {
       filters.add((
         label: type,
-        remove: () => change(() => selectedTypes = {...selectedTypes}..remove(type)),
+        remove: () =>
+            change(() => selectedTypes = {...selectedTypes}..remove(type)),
       ));
     }
     if (locality.isNotEmpty) {
@@ -1435,20 +1569,26 @@ class _BrowseScreenState extends State<BrowseScreen> {
       final label = low && high
           ? '${lakhs(_priceRange.start)} – ${lakhs(_priceRange.end)}'
           : low
-              ? 'From ${lakhs(_priceRange.start)}'
-              : 'Up to ${lakhs(_priceRange.end)}';
-      filters.add((label: label, remove: () => change(() => _priceRange = _anyPrice)));
+          ? 'From ${lakhs(_priceRange.start)}'
+          : 'Up to ${lakhs(_priceRange.end)}';
+      filters.add((
+        label: label,
+        remove: () => change(() => _priceRange = _anyPrice),
+      ));
     }
     if (_minBedrooms > 0) {
-      filters.add((label: '$_minBedrooms+ BHK', remove: () => change(() => _minBedrooms = 0)));
+      filters.add((
+        label: '$_minBedrooms+ BHK',
+        remove: () => change(() => _minBedrooms = 0),
+      ));
     }
     final minArea = _minArea, maxArea = _maxArea;
     if (minArea != null || maxArea != null) {
       final label = minArea != null && maxArea != null
           ? '${plainNumber(minArea)} – ${plainNumber(maxArea)} $_areaUnit'
           : minArea != null
-              ? 'From ${plainNumber(minArea)} $_areaUnit'
-              : 'Up to ${plainNumber(maxArea!)} $_areaUnit';
+          ? 'From ${plainNumber(minArea)} $_areaUnit'
+          : 'Up to ${plainNumber(maxArea!)} $_areaUnit';
       filters.add((
         label: label,
         remove: () => change(() {
@@ -1458,10 +1598,16 @@ class _BrowseScreenState extends State<BrowseScreen> {
       ));
     }
     if (_videoOnly) {
-      filters.add((label: 'Videos only', remove: () => change(() => _videoOnly = false)));
+      filters.add((
+        label: 'Videos only',
+        remove: () => change(() => _videoOnly = false),
+      ));
     }
     if (activePlatform != 'All') {
-      filters.add((label: activePlatform, remove: () => change(() => activePlatform = 'All')));
+      filters.add((
+        label: activePlatform,
+        remove: () => change(() => activePlatform = 'All'),
+      ));
     }
     return filters;
   }
@@ -1491,7 +1637,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF0E0E0E) : colors.surface,
         border: Border(
-          top: BorderSide(color: dark ? const Color(0x14FFFFFF) : colors.outline),
+          top: BorderSide(
+            color: dark ? const Color(0x14FFFFFF) : colors.outline,
+          ),
         ),
       ),
       child: SafeArea(
@@ -1525,7 +1673,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
                             gradient: plotPostPrimaryGradient,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.add_rounded, color: plotPostOnAccent, size: 26),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            color: plotPostOnAccent,
+                            size: 26,
+                          ),
                         ),
                       ),
                     ),
@@ -1539,7 +1691,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 if (index == 3) _loadSavedTab();
               }
 
-              final color = selected ? colors.onSurface : colors.onSurfaceVariant;
+              final color = selected
+                  ? colors.onSurface
+                  : colors.onSurfaceVariant;
               return Expanded(
                 child: Semantics(
                   button: true,
@@ -1553,13 +1707,19 @@ class _BrowseScreenState extends State<BrowseScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(selected ? item.$1 : item.$2, size: 24, color: color),
+                        Icon(
+                          selected ? item.$1 : item.$2,
+                          size: 24,
+                          color: color,
+                        ),
                         const SizedBox(height: 3),
                         Text(
                           item.$3,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
                             color: color,
                           ),
                         ),
@@ -1576,20 +1736,52 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   void _chooseLocation() async {
-    const allKozhikode = 'All Kozhikode';
-    const locations = [
-      allKozhikode,
-      'Nadakkavu',
-      'Eranhipalam',
-      'West Hill',
-      'Chevayur',
-      'Mavoor Road',
-      'Beach Road',
-      'Civil Station',
-    ];
-
+    // Returned by the GPS tile; the lookup runs after the sheet closes.
+    const useGps = '\u0000gps';
+    // "" = everywhere; a district name = that whole district; else one area.
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final maxHeight = MediaQuery.of(context).size.height * 0.8;
+
+    Widget placeTile(
+      BuildContext modalContext, {
+      required String value,
+      required String label,
+      required bool isDistrict,
+    }) {
+      final isSelected = value == locality;
+      return ListTile(
+        dense: !isDistrict,
+        contentPadding: EdgeInsets.only(left: isDistrict ? 8 : 36, right: 8),
+        leading: Icon(
+          isDistrict ? Icons.map_outlined : Icons.location_on_outlined,
+          color: isSelected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+          size: 20,
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontSize: isDistrict ? 14.5 : 14,
+            fontWeight: isSelected || isDistrict
+                ? FontWeight.w800
+                : FontWeight.w600,
+            color: isSelected
+                ? plotPostTextAccent(context, theme.colorScheme.primary)
+                : theme.colorScheme.onSurface,
+          ),
+        ),
+        trailing: isSelected
+            ? Icon(
+                Icons.check_circle_rounded,
+                color: theme.colorScheme.primary,
+                size: 20,
+              )
+            : null,
+        onTap: () => Navigator.pop(modalContext, value),
+      );
+    }
 
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -1600,135 +1792,134 @@ class _BrowseScreenState extends State<BrowseScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (modalContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: Row(
-                  children: [
-                    Text(
-                      'Select Location',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Kozhikode, Kerala',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              // GPS Current Location Tile
-              InkWell(
-                onTap: () {
-                  _message('Location updated via GPS.');
-                  Navigator.pop(modalContext, 'Nadakkavu');
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF262626)
-                        : const Color(0xFFEFEFEF),
-                    borderRadius: BorderRadius.circular(12),
+                    horizontal: 4,
+                    vertical: 8,
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.my_location_rounded,
-                        color: theme.colorScheme.primary,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
                       Text(
-                        'Use current GPS location',
+                        'Select Location',
                         style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: plotPostTextAccent(
-                            context,
-                            theme.colorScheme.primary,
-                          ),
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Kerala',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Divider(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-              const SizedBox(height: 4),
-              ...locations.map((place) {
-                final isSelected = place == allKozhikode
-                    ? locality.isEmpty
-                    : place == locality;
-                return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  leading: Icon(
-                    Icons.location_on_outlined,
-                    color: isSelected
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                    size: 20,
-                  ),
-                  title: Text(
-                    place == allKozhikode ? place : '$place, Kozhikode',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: isSelected
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                      color: isSelected
-                          ? plotPostTextAccent(
-                              context,
-                              theme.colorScheme.primary,
-                            )
-                          : theme.colorScheme.onSurface,
+                const SizedBox(height: 8),
+                // Finds the area from the phone's location.
+                InkWell(
+                  onTap: () => Navigator.pop(modalContext, useGps),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
                     ),
-                  ),
-                  trailing: isSelected
-                      ? Icon(
-                          Icons.check_circle_rounded,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF262626)
+                          : const Color(0xFFEFEFEF),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.my_location_rounded,
                           color: theme.colorScheme.primary,
                           size: 20,
-                        )
-                      : null,
-                  onTap: () => Navigator.pop(modalContext, place),
-                );
-              }),
-            ],
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Use current GPS location',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: plotPostTextAccent(
+                              context,
+                              theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Divider(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.5,
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      placeTile(
+                        modalContext,
+                        value: '',
+                        label: 'All areas',
+                        isDistrict: true,
+                      ),
+                      for (final entry in keralaLocalities.entries) ...[
+                        placeTile(
+                          modalContext,
+                          value: entry.key,
+                          label: allOf(entry.key),
+                          isDistrict: true,
+                        ),
+                        for (final area in entry.value)
+                          placeTile(
+                            modalContext,
+                            value: area,
+                            label: '$area, ${entry.key}',
+                            isDistrict: false,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
-    if (choice != null && mounted) {
-      final next = choice == allKozhikode ? '' : choice;
-      if (next == locality) return;
-      setState(() => locality = next);
-      _reloadFeed();
+    if (choice == null || !mounted) return;
+
+    var next = choice;
+    if (choice == useGps) {
+      _message('Finding your area…');
+      final found = await detectCurrentArea();
+      if (!mounted) return;
+      _message(found.message);
+      if (found.place == null) return;
+      next = found.place!;
     }
+    if (next == locality) return;
+    setState(() => locality = next);
+    _reloadFeed();
   }
 
   Future<void> _showFilters() async {
@@ -1743,8 +1934,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
           initialLocality: locality.isEmpty
               ? allOf(defaultDistrict)
               : keralaLocalities.containsKey(locality)
-                  ? allOf(locality)
-                  : locality,
+              ? allOf(locality)
+              : locality,
           initialPriceRange: _priceRange,
           initialVideoOnly: _videoOnly,
           initialMinBedrooms: _minBedrooms,
@@ -1812,7 +2003,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
     } else if (selectedNav == 3) {
       _loadSavedTab();
     }
-    _message(wasSaved ? 'Property removed from saved posts.' : 'Property saved.');
+    _message(
+      wasSaved ? 'Property removed from saved posts.' : 'Property saved.',
+    );
   }
 
   void _message(String text) {

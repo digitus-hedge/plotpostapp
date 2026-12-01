@@ -165,28 +165,30 @@ class GridTileSkeleton extends StatelessWidget {
 
 /// Two post-card shapes, for a list that's loading its first page.
 Widget sliverCardSkeletons({int count = 2}) => SliverToBoxAdapter(
-      child: Shimmer(
-        child: Column(children: List.generate(count, (_) => const PostCardSkeleton())),
-      ),
-    );
+  child: Shimmer(
+    child: Column(
+      children: List.generate(count, (_) => const PostCardSkeleton()),
+    ),
+  ),
+);
 
 /// Six tile shapes in two columns, for the Explore grid.
 Widget sliverGridSkeletons({int count = 6}) => SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      sliver: SliverToBoxAdapter(
-        child: Shimmer(
-          child: GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: 12,
-            childAspectRatio: exploreTileAspectRatio,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: List.generate(count, (_) => const GridTileSkeleton()),
-          ),
-        ),
+  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+  sliver: SliverToBoxAdapter(
+    child: Shimmer(
+      child: GridView.count(
+        crossAxisCount: 2,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 12,
+        childAspectRatio: exploreTileAspectRatio,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: List.generate(count, (_) => const GridTileSkeleton()),
       ),
-    );
+    ),
+  ),
+);
 
 /// Width ÷ height of an Explore grid tile: a 4:5 photo plus two lines.
 const double exploreTileAspectRatio = 0.62;

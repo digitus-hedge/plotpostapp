@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
@@ -64,13 +65,17 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final cached = await ApiService.getUser();
     if (cached != null && mounted) _applyUser(cached);
     final res = await ApiService.getProfile();
-    if (mounted && res['success'] == true && res['user'] is Map<String, dynamic>) {
+    if (mounted &&
+        res['success'] == true &&
+        res['user'] is Map<String, dynamic>) {
       _applyUser(res['user'] as Map<String, dynamic>);
     }
   }
 
   void _applyUser(Map<String, dynamic> user) {
-    final settings = user['settings'] is Map ? user['settings'] as Map : const {};
+    final settings = user['settings'] is Map
+        ? user['settings'] as Map
+        : const {};
     setState(() {
       _user = user;
       _pushNotifications = settings['pushNotifications'] != false;
@@ -99,7 +104,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     if (!mounted) return;
     if (res['success'] != true) {
       setState(() => apply(!value));
-      _snack(res['message']?.toString() ?? 'Could not save the setting.', error: true);
+      _snack(
+        res['message']?.toString() ?? 'Could not save the setting.',
+        error: true,
+      );
     }
   }
 
@@ -125,7 +133,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final res = await ApiService.resendVerification();
     if (!mounted) return;
     if (res['success'] != true) {
-      _snack(res['message']?.toString() ?? 'Could not send a code.', error: true);
+      _snack(
+        res['message']?.toString() ?? 'Could not send a code.',
+        error: true,
+      );
       return;
     }
     final verified = await Navigator.of(context).push<bool>(
@@ -169,7 +180,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     'Leave empty if you signed up with Google and never set a password.',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                      color: Theme.of(dialogContext)
+                          .colorScheme
+                          .onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -213,11 +226,14 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                       if (res['success'] == true) {
                         Navigator.pop(dialogContext);
                         if (mounted) {
-                          _snack('Password changed. Other devices have been logged out.');
+                          _snack(
+                            'Password changed. Other devices have been logged out.',
+                          );
                         }
                       } else if (mounted) {
                         _snack(
-                          res['message']?.toString() ?? 'Could not change the password.',
+                          res['message']?.toString() ??
+                              'Could not change the password.',
                           error: true,
                         );
                       }
@@ -278,7 +294,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   : () async {
                       if (confirmation.text.isEmpty) return;
                       setDialogState(() => deleting = true);
-                      final res = await ApiService.deleteAccount(confirmation.text);
+                      final res = await ApiService.deleteAccount(
+                        confirmation.text,
+                      );
                       if (!dialogContext.mounted) return;
                       setDialogState(() => deleting = false);
                       if (res['success'] == true) {
@@ -286,12 +304,15 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         if (!mounted) return;
                         _snack('Your account has been deleted.');
                         Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const WelcomeScreen(),
+                          ),
                           (route) => false,
                         );
                       } else if (mounted) {
                         _snack(
-                          res['message']?.toString() ?? 'Could not delete the account.',
+                          res['message']?.toString() ??
+                              'Could not delete the account.',
                           error: true,
                         );
                       }
@@ -397,7 +418,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         children: [
                           Flexible(
                             child: Text(
-                              _text('name').isEmpty ? 'Your account' : _text('name'),
+                              _text('name').isEmpty
+                                  ? 'Your account'
+                                  : _text('name'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -456,7 +479,11 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             'Receive alerts for buyer inquiries and price drops',
             Icons.notifications_none_rounded,
             _pushNotifications,
-            (val) => _saveSetting('pushNotifications', val, (v) => _pushNotifications = v),
+            (val) => _saveSetting(
+              'pushNotifications',
+              val,
+              (v) => _pushNotifications = v,
+            ),
             theme,
             isDark,
           ),
@@ -465,7 +492,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             'Receive copies of messages in your email inbox',
             Icons.email_outlined,
             _emailInquiries,
-            (val) => _saveSetting('emailInquiries', val, (v) => _emailInquiries = v),
+            (val) =>
+                _saveSetting('emailInquiries', val, (v) => _emailInquiries = v),
             theme,
             isDark,
           ),
@@ -487,7 +515,11 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             'Display contact number publicly on property listings',
             Icons.phone_outlined,
             _showPhoneOnListings,
-            (val) => _saveSetting('showPhoneNumber', val, (v) => _showPhoneOnListings = v),
+            (val) => _saveSetting(
+              'showPhoneNumber',
+              val,
+              (v) => _showPhoneOnListings = v,
+            ),
             theme,
             isDark,
           ),

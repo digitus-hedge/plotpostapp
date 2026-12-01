@@ -37,7 +37,9 @@ class EmptyState extends StatelessWidget {
               decoration: BoxDecoration(
                 color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFF3EFE9),
                 shape: BoxShape.circle,
-                border: Border.all(color: dark ? const Color(0x14FFFFFF) : colors.outline),
+                border: Border.all(
+                  color: dark ? const Color(0x14FFFFFF) : colors.outline,
+                ),
               ),
               child: Icon(icon, size: 28, color: colors.onSurfaceVariant),
             ),
@@ -45,13 +47,21 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: colors.onSurface),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: colors.onSurface,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, height: 1.45, color: colors.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: colors.onSurfaceVariant,
+              ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 20),

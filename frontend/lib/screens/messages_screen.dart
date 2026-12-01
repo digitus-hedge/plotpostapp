@@ -142,7 +142,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
       return;
     }
     if (quiet) return;
-    final message = res['message']?.toString() ?? 'Could not load your messages.';
+    final message =
+        res['message']?.toString() ?? 'Could not load your messages.';
     setState(() {
       _isLoading = false;
       if (_conversations.isEmpty) _error = message;
@@ -246,7 +247,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 suffixIcon: _searchQuery.isEmpty
                     ? null
                     : IconButton(
-                      tooltip: 'Clear search',
+                        tooltip: 'Clear search',
                         icon: Icon(
                           Icons.close_rounded,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -328,7 +329,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
                             itemCount: filtered.length,
                             itemBuilder: (context, index) {
                               final conv = filtered[index];
-                              return _buildConversationTile(conv, theme, isDark);
+                              return _buildConversationTile(
+                                conv,
+                                theme,
+                                isDark,
+                              );
                             },
                           ),
                   ),
@@ -354,7 +359,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
       child: Column(
         children: [
           Icon(
-            hasError ? Icons.cloud_off_rounded : Icons.chat_bubble_outline_rounded,
+            hasError
+                ? Icons.cloud_off_rounded
+                : Icons.chat_bubble_outline_rounded,
             size: 46,
             color: theme.colorScheme.onSurfaceVariant,
           ),

@@ -5,8 +5,8 @@ import '../theme/app_colors.dart';
 
 /// PlotPost support (WhatsApp and phone), shown in the app as the stores
 /// require.
-const String supportPhoneDisplay = '+91 62356 49489';
-const String _supportPhoneDigits = '916235649489';
+const String supportPhoneDisplay = '+91 81296 62030';
+const String _supportPhoneDigits = '918129662030';
 
 /// Opens WhatsApp or the phone app for PlotPost support.
 Future<void> contactSupport(BuildContext context) async {
@@ -43,7 +43,9 @@ Future<void> contactSupport(BuildContext context) async {
   } catch (_) {}
   if (!opened && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open it. Contact us on $supportPhoneDisplay.')),
+      const SnackBar(
+        content: Text('Could not open it. Contact us on $supportPhoneDisplay.'),
+      ),
     );
   }
 }

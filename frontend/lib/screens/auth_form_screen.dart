@@ -169,7 +169,8 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
                   InkWell(
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => const TermsPrivacyScreen(initialIndex: 1),
+                        builder: (_) =>
+                            const TermsPrivacyScreen(initialIndex: 1),
                       ),
                     ),
                     child: Text(
@@ -212,16 +213,16 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
         elevation: 0,
         toolbarHeight: 92,
         titleSpacing: 0,
-          title: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Image.asset(
-              Theme.of(context).brightness == Brightness.dark
-                  ? 'assets/plotpost_logo_light.png'
-                  : 'assets/plotpost_logo_dark.png',
-              height: 32,
-              fit: BoxFit.contain,
-            ),
+        title: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Image.asset(
+            Theme.of(context).brightness == Brightness.dark
+                ? 'assets/plotpost_logo_light.png'
+                : 'assets/plotpost_logo_dark.png',
+            height: 32,
+            fit: BoxFit.contain,
           ),
+        ),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -305,13 +306,13 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
                       onPressed: _isLoading
                           ? null
                           : () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => const AuthFormScreen(
-                                    isSignUp: false,
-                                    forgotPassword: true,
-                                  ),
+                              MaterialPageRoute(
+                                builder: (_) => const AuthFormScreen(
+                                  isSignUp: false,
+                                  forgotPassword: true,
                                 ),
                               ),
+                            ),
                       child: const Text('Forgot password?'),
                     ),
                   ),

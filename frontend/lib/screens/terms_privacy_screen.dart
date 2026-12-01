@@ -127,7 +127,7 @@ class _TermsPrivacyScreenState extends State<TermsPrivacyScreen>
               ),
               (
                 "11. Contact",
-                "For questions or requests about your information, contact PlotPost support on WhatsApp or phone: +91 62356 49489. You can also use the Help Center in the app.",
+                "For questions or requests about your information, contact PlotPost support on WhatsApp or phone: +91 81296 62030. You can also use the Help Center in the app.",
               ),
             ],
             theme: theme,
@@ -163,7 +163,7 @@ class _TermsPrivacyScreenState extends State<TermsPrivacyScreen>
               ),
               (
                 '7. Contact',
-                'For help, or to report something urgent, contact PlotPost support on WhatsApp or phone: +91 62356 49489 (also in Help Center).',
+                'For help, or to report something urgent, contact PlotPost support on WhatsApp or phone: +91 81296 62030 (also in Help Center).',
               ),
             ],
             theme: theme,

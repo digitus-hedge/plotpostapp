@@ -74,14 +74,18 @@ String _short(double value) {
   final suffix = isRental(deal) ? '/month' : '';
   // A range ("40-50 lakh") is shown as the seller wrote it, so it isn't
   // cut down to its lower end.
-  final isRange = _pricePattern.allMatches(price).any((m) => m.group(2) != null);
+  final isRange = _pricePattern
+      .allMatches(price)
+      .any((m) => m.group(2) != null);
   if (isRange) return (main: price.trim(), suffix: '');
   if (rupees == null) {
     final text = price.trim();
     return (main: text.isEmpty ? 'Price on request' : text, suffix: '');
   }
-  if (rupees >= 10000000) return (main: '₹${_short(rupees / 1e7)} Cr', suffix: suffix);
-  if (rupees >= 100000) return (main: '₹${_short(rupees / 1e5)} L', suffix: suffix);
+  if (rupees >= 10000000)
+    return (main: '₹${_short(rupees / 1e7)} Cr', suffix: suffix);
+  if (rupees >= 100000)
+    return (main: '₹${_short(rupees / 1e5)} L', suffix: suffix);
   return (main: '₹${groupIndian(rupees)}', suffix: suffix);
 }
 
@@ -116,7 +120,8 @@ String bedroomsLabel(String bedrooms) {
 }
 
 /// "1 like", "12 likes".
-String plural(int count, String one, String many) => '$count ${count == 1 ? one : many}';
+String plural(int count, String one, String many) =>
+    '$count ${count == 1 ? one : many}';
 
 /// 10.0 -> "10", 2.50 -> "2.5", 3.444 -> "3.44" (for numbers people typed).
 String plainNumber(double value) => _short(value);

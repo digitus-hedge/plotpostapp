@@ -52,8 +52,8 @@ Future<void> setPlotPostThemeMode(ThemeMode mode) async {
 /// to read, so light mode uses a deeper shade (both pass the 4.5:1 rule).
 Color plotPostTextAccent(BuildContext context, Color fallback) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFF59446)
-        : const Color(0xFFC2410C);
+    ? const Color(0xFFF59446)
+    : const Color(0xFFC2410C);
 
 /// Text and icons drawn on the orange (buttons, badges): near-black, because
 /// white on this orange is too faint to read easily.
@@ -315,12 +315,12 @@ ThemeData _createTheme(Brightness brightness) {
         foregroundColor: scheme.primary,
         minimumSize: const Size(64, 48),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        side: BorderSide(color: scheme.primary.withValues(alpha: 0.5), width: 1.2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: GoogleFonts.inter(
-          fontWeight: FontWeight.w700,
-          fontSize: 14,
+        side: BorderSide(
+          color: scheme.primary.withValues(alpha: 0.5),
+          width: 1.2,
         ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
       ),
     ),
     textButtonTheme: TextButtonThemeData(

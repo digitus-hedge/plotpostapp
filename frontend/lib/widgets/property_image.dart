@@ -4,9 +4,15 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../services/api_client.dart';
 import '../utils/image_urls.dart';
 
-Widget _fadeIn(BuildContext context, Widget child, int? frame, bool wasSynchronouslyLoaded) {
+Widget _fadeIn(
+  BuildContext context,
+  Widget child,
+  int? frame,
+  bool wasSynchronouslyLoaded,
+) {
   if (wasSynchronouslyLoaded) return child;
   return AnimatedOpacity(
     opacity: frame == null ? 0 : 1,
@@ -36,13 +42,24 @@ class PropertyImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trimmed = path.trim();
+    String trimmed = path.trim();
     if (trimmed.isEmpty) {
       return errorBuilder?.call(context, 'Empty path', StackTrace.current) ??
           Container(
             color: Colors.grey.shade300,
             child: const Icon(Icons.apartment_rounded, color: Colors.grey),
           );
+    }
+
+    // Convert local development or relative image paths
+    if (trimmed.startsWith('/')) {
+      final host = ApiClient.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+      trimmed = '$host$trimmed';
+    } else if (trimmed.contains('localhost:') || trimmed.contains('10.0.2.2:') || trimmed.contains('127.0.0.1:')) {
+      trimmed = trimmed.replaceFirst(
+        RegExp(r'http://(localhost|10\.0\.2\.2|127\.0\.0\.1):\d+'),
+        'https://plotpost.hedge-group.com',
+      );
     }
 
     if (trimmed.startsWith('data:image/')) {
@@ -62,7 +79,10 @@ class PropertyImage extends StatelessWidget {
           return errorBuilder?.call(context, e, stack) ??
               Container(
                 color: Colors.grey.shade300,
-                child: const Icon(Icons.broken_image_outlined, color: Colors.grey),
+                child: const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.grey,
+                ),
               );
         }
       }
@@ -82,7 +102,9 @@ class PropertyImage extends StatelessWidget {
     final uri = Uri.tryParse(trimmed);
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
       // With a known display width, Cloudinary sends a smaller copy.
-      final url = cacheWidth != null ? cloudinarySized(trimmed, cacheWidth!) : trimmed;
+      final url = cacheWidth != null
+          ? cloudinarySized(trimmed, cacheWidth!)
+          : trimmed;
       final dark = Theme.of(context).brightness == Brightness.dark;
       return ColoredBox(
         // Shown until the photo arrives, then the photo fades in over it.

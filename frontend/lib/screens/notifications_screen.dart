@@ -218,8 +218,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _isLoading = false;
         // Keep what's already shown; only an empty screen shows the error.
         if (_notifications.isEmpty) {
-          _error = result['message']?.toString() ??
-              'Could not load notifications.';
+          _error =
+              result['message']?.toString() ?? 'Could not load notifications.';
         }
       });
       if (_notifications.isNotEmpty) _showMessage(result['message']);
@@ -307,9 +307,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _openInquiries() {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const InquiriesScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const InquiriesScreen()));
   }
 
   Future<void> _toggleFollowBack(NotificationItem item) async {
@@ -398,8 +397,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       const _StatusMessage(
                         icon: Icons.notifications_none_rounded,
                         title: 'No notifications yet',
-                        message:
-                            'Likes, comments, new followers and buyer inquiries will show up here.',
+                        message: 'Likes, comments, new followers and buyer inquiries will show up here.',
                       ),
                     ...sections.map((sectionName) {
                       final items = _notifications

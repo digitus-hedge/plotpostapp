@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 
 class ThemeModeToggle extends StatelessWidget {
@@ -67,11 +68,7 @@ class _ThemeMenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: [
-        Icon(icon, size: 19),
-        const SizedBox(width: 12),
-        Text(label),
-      ],
+      children: [Icon(icon, size: 19), const SizedBox(width: 12), Text(label)],
     );
   }
 }

@@ -40,7 +40,10 @@ Future<void> _saveVerified(Map<String, dynamic> user, bool verified) =>
     ApiService.saveCachedUser({...user, 'isEmailVerified': verified});
 
 /// "Confirm your email" sheet → sends a code → the code screen.
-Future<bool> askToVerifyEmail(BuildContext context, {required String email}) async {
+Future<bool> askToVerifyEmail(
+  BuildContext context, {
+  required String email,
+}) async {
   final send = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
@@ -53,7 +56,11 @@ Future<bool> askToVerifyEmail(BuildContext context, {required String email}) asy
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.mark_email_read_outlined, size: 40, color: theme.colorScheme.primary),
+              Icon(
+                Icons.mark_email_read_outlined,
+                size: 40,
+                color: theme.colorScheme.primary,
+              ),
               const SizedBox(height: 12),
               Text(
                 'Confirm your email first',
@@ -104,11 +111,16 @@ Future<bool> askToVerifyEmail(BuildContext context, {required String email}) asy
     return true;
   }
   // A code sent less than a minute ago (429) still works; anything else is an error.
-  final codeOnTheWay = result['success'] == true || message.contains('wait a minute');
+  final codeOnTheWay =
+      result['success'] == true || message.contains('wait a minute');
   if (!codeOnTheWay) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message.isEmpty ? 'Could not send the code.' : message)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message.isEmpty ? 'Could not send the code.' : message),
+        ),
+      );
     return false;
   }
   if (!context.mounted) return false;

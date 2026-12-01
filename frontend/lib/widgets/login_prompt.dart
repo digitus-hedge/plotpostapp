@@ -13,8 +13,7 @@ import 'terms_gate.dart';
 Future<bool> ensureLoggedIn(
   BuildContext context, {
   String title = 'Log in to contact the seller',
-  String message =
-      'Sellers reply to people with a PlotPost account. It only takes a minute.',
+  String message = 'Sellers reply to people with a PlotPost account. It only takes a minute.',
 }) async {
   if (await ApiService.isLoggedIn()) return true;
   if (!context.mounted) return false;
@@ -76,10 +75,8 @@ Future<bool> ensureLoggedIn(
 
   final loggedIn = await Navigator.of(context).push<bool>(
     MaterialPageRoute(
-      builder: (_) => AuthFormScreen(
-        isSignUp: choice == 'signup',
-        returnOnSuccess: true,
-      ),
+      builder: (_) =>
+          AuthFormScreen(isSignUp: choice == 'signup', returnOnSuccess: true),
     ),
   );
   if (loggedIn != true || !await ApiService.isLoggedIn()) return false;

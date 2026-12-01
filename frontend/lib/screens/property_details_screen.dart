@@ -1,16 +1,24 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/property_post.dart';
 import '../services/api_service.dart';
+import '../services/property_video_playback.dart';
 import '../services/saved_posts_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/property_icon_helper.dart';
+import '../utils/image_urls.dart';
+import '../utils/video_links.dart';
+import '../widgets/details_video.dart';
+import '../widgets/embed_player.dart';
 import '../widgets/property_image.dart';
 import '../widgets/report_post_modal.dart';
+import '../widgets/share_post_modal_sheet.dart';
 import '../widgets/login_prompt.dart';
 import '../widgets/safety_actions.dart';
+import '../widgets/video_player_widget.dart';
 import 'image_viewer_screen.dart';
 import 'seller_profile_screen.dart';
 import 'show_interest_screen.dart';
@@ -43,6 +51,16 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
 
   final PageController _galleryController = PageController();
   int _currentImage = 0;
+
+  /// How tall the photos (and video) at the top are before scrolling.
+  static const double _headerHeight = 400;
+
+  /// The property's own video (uploaded, or a link to a video file), played
+  /// first at the top. Null without one.
+  PropertyVideoPlayback? _playback;
+  final ScrollController _scroll = ScrollController();
+  bool _topInView = true;
+  ValueListenable<bool>? _tickerMode; // false while another screen is on top
   bool _isFollowing = false;
   bool _isLoadingFollow = false;
 
@@ -53,6 +71,9 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    final videoUrl = playableVideoUrl(widget.post);
+    if (videoUrl != null) _playback = PropertyVideoPlayback(videoUrl);
+    _scroll.addListener(_onScroll);
     ApiService.currentUserId().then((id) {
       if (mounted) setState(() => _myId = id);
       // This copy was loaded before logging in: get the full one.
@@ -78,8 +99,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     final loggedIn = await ensureLoggedIn(
       context,
       title: 'Log in to see the number',
-      message:
-          "Sellers' phone numbers are shown to people with a PlotPost account. It only takes a minute.",
+      message: "Sellers' phone numbers are shown to people with a PlotPost account. It only takes a minute.",
     );
     if (!loggedIn || !mounted) return;
     setState(() => _loadingPhone = true);
@@ -130,10 +150,21 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
       ),
       child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, size: 20, color: colors.onSurfaceVariant),
+          Icon(
+            Icons.info_outline_rounded,
+            size: 20,
+            color: colors.onSurfaceVariant,
+          ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: TextStyle(fontSize: 12.5, height: 1.4, color: colors.onSurface)),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: colors.onSurface,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           FilledButton(
@@ -174,7 +205,74 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tickerMode = TickerMode.getNotifier(context);
+    if (!identical(tickerMode, _tickerMode)) {
+      _tickerMode?.removeListener(_onScreenShownChanged);
+      _tickerMode = tickerMode..addListener(_onScreenShownChanged);
+      _onScreenShownChanged();
+    }
+  }
+
+  /// Another screen opened on top (or closed): pause or carry on the video.
+  /// This is told in the middle of a rebuild, so it's done just after.
+  void _onScreenShownChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _playback?.screenShown = _tickerMode?.value ?? true;
+    });
+  }
+
+  /// The video pauses once the top of the screen is mostly scrolled away.
+  void _onScroll() {
+    final inView = _scroll.offset < _headerHeight * .6;
+    if (inView == _topInView) return;
+    _topInView = inView;
+    _updateVideoShown();
+  }
+
+  void _updateVideoShown() =>
+      _playback?.shown = _topInView && _currentImage == 0;
+
+  /// The video on its own, filling the screen: sideways for a wide video,
+  /// without the status bar. Both come back after.
+  Future<void> _openFullScreen() async {
+    final playback = _playback;
+    final controller = playback?.controller;
+    if (playback == null || controller == null) return;
+    final size = controller.value.size;
+    playback.fullScreen = true;
+    final closed = Navigator.of(context).push<void>(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => FullScreenVideoScreen(playback: playback),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+      ),
+    );
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    if (size.width > size.height) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    }
+    await closed;
+    // Back to the app's usual way up (an empty list), with the status bar.
+    await SystemChrome.setPreferredOrientations(const []);
+    await SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: SystemUiOverlay.values,
+    );
+    playback.fullScreen = false;
+  }
+
+  @override
   void dispose() {
+    _tickerMode?.removeListener(_onScreenShownChanged);
+    _playback?.dispose();
+    _scroll.dispose();
     _galleryController.dispose();
     super.dispose();
   }
@@ -194,7 +292,11 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
           _isFollowing = success ? next : _isFollowing;
           _isLoadingFollow = false;
         });
-        _message(_isFollowing ? 'Following ${_post.seller}' : 'Unfollowed ${_post.seller}');
+        _message(
+          _isFollowing
+              ? 'Following ${_post.seller}'
+              : 'Unfollowed ${_post.seller}',
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _isLoadingFollow = false);
@@ -275,7 +377,7 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
   }
 
   void _openViewer(int index) {
-    final paths = _post.imagePaths;
+    final paths = _galleryPhotos;
     if (paths.isEmpty) return;
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -301,11 +403,41 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     );
   }
 
+  /// The photos at the top, after the video if there is one. With the
+  /// property's own video, a link post's picture is only that video's
+  /// thumbnail, so it's left out (as on the card).
+  List<String> get _galleryPhotos {
+    final post = _post;
+    if (_playback != null && post.socialUrl.trim().isNotEmpty) return const [];
+    return post.imagePaths;
+  }
+
+  bool _isVideoUrl(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('youtube.com') ||
+        lower.contains('youtu.be') ||
+        lower.endsWith('.mp4') ||
+        lower.endsWith('.mov') ||
+        lower.endsWith('.webm') ||
+        lower.endsWith('.3gp') ||
+        (lower.contains('cloudinary.com/') && lower.contains('/video/'));
+  }
+
   Widget _galleryImage(int index) {
-    final paths = _post.imagePaths;
+    final directUrl = _post.socialUrl.isNotEmpty
+        ? _post.socialUrl
+        : (_post.videoUrl.isNotEmpty ? _post.videoUrl : '');
+    if (_post.video && directUrl.isNotEmpty && _isVideoUrl(directUrl)) {
+      return VideoPlayerWidget(videoUrl: directUrl);
+    }
+    final paths = _galleryPhotos;
     if (paths.isEmpty) return _galleryPlaceholder();
+    final path = paths[index];
+    if (_isVideoUrl(path)) {
+      return VideoPlayerWidget(videoUrl: path);
+    }
     return PropertyImage(
-      path: paths[index],
+      path: path,
       fit: BoxFit.cover,
       width: double.infinity,
       cacheWidth: 1080,
@@ -439,22 +571,22 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
     );
   }
 
-  Widget _gallery(int imageCount) {
+  Widget _gallery() {
     final post = _post;
-    final hasImages = post.imagePaths.isNotEmpty;
-    return Stack(
+    final playback = _playback;
+    final photos = _galleryPhotos;
+    // The pages to swipe: the video (if there is one), then the photos.
+    final videoPages = playback == null ? 0 : 1;
+    final pageCount = videoPages + photos.length;
+    final shownPages = pageCount == 0 ? 1 : pageCount;
+    final current = _currentImage < shownPages ? _currentImage : 0;
+    final onVideoPage = playback != null && current == 0;
+
+    // Soft shade at the bottom of a photo, so the counter and dots read.
+    Widget shaded(Widget photo) => Stack(
       fit: StackFit.expand,
       children: [
-        PageView.builder(
-          controller: _galleryController,
-          itemCount: imageCount,
-          onPageChanged: (index) => setState(() => _currentImage = index),
-          itemBuilder: (_, index) => GestureDetector(
-            onTap: hasImages ? () => _openViewer(index) : null,
-            child: _galleryImage(index),
-          ),
-        ),
-        // Soft shade at the bottom so the counter and dots stay readable.
+        photo,
         IgnorePointer(
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -469,60 +601,101 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
             ),
           ),
         ),
-        Positioned(
-          left: 18,
-          bottom: 18,
-          child: IgnorePointer(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: .62),
-                borderRadius: BorderRadius.circular(30),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasImages) ...[
-                    const Icon(
-                      Icons.zoom_out_map_rounded,
-                      color: Colors.white,
-                      size: 13,
+      ],
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _galleryController,
+          itemCount: shownPages,
+          onPageChanged: (index) {
+            setState(() => _currentImage = index);
+            _updateVideoShown();
+          },
+          itemBuilder: (_, index) {
+            if (index < videoPages) {
+              return DetailsVideo(
+                playback: playback!,
+                poster: post.videoPoster.isNotEmpty
+                    ? post.videoPoster
+                    : listingPhoto(post),
+                fallback: _galleryPlaceholder(),
+                onFullScreen: _openFullScreen,
+              );
+            }
+            final photoIndex = index - videoPages;
+            return GestureDetector(
+              onTap: photos.isNotEmpty ? () => _openViewer(photoIndex) : null,
+              child: shaded(_galleryImage(photoIndex)),
+            );
+          },
+        ),
+        // The video has its own buttons along the bottom: no counter there.
+        if (!onVideoPage)
+          Positioned(
+            left: 18,
+            bottom: 18,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .62),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (photos.isNotEmpty) ...[
+                      const Icon(
+                        Icons.zoom_out_map_rounded,
+                        color: Colors.white,
+                        size: 13,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      photos.isNotEmpty
+                          ? '${current + 1} / $pageCount'
+                          : (post.video ? 'Video listing' : 'No photos yet'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                    const SizedBox(width: 6),
                   ],
-                  Text(
-                    hasImages
-                        ? '${_currentImage + 1} / $imageCount'
-                        : (post.video ? 'Video listing' : 'No photos yet'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-        if (imageCount > 1)
-          Positioned(
+        if (pageCount > 1)
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 180),
             right: 18,
-            bottom: 24,
+            // Above the video's buttons on the video page.
+            bottom: onVideoPage ? 60 : 24,
             child: IgnorePointer(
               child: Row(
                 children: List.generate(
-                  imageCount,
+                  pageCount,
                   (index) => AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     margin: const EdgeInsets.only(left: 4),
-                    width: _currentImage == index ? 17 : 6,
+                    width: current == index ? 17 : 6,
                     height: 6,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(
-                        alpha: _currentImage == index ? 1 : .55,
+                        alpha: current == index ? 1 : .55,
                       ),
                       borderRadius: BorderRadius.circular(8),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x40000000), blurRadius: 4),
+                      ],
                     ),
                   ),
                 ),
@@ -600,8 +773,12 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                 height: 32,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: _isFollowing ? colors.primary : Colors.transparent,
-                    foregroundColor: _isFollowing ? colors.onPrimary : colors.primary,
+                    backgroundColor: _isFollowing
+                        ? colors.primary
+                        : Colors.transparent,
+                    foregroundColor: _isFollowing
+                        ? colors.onPrimary
+                        : colors.primary,
                     side: BorderSide(color: colors.primary),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     minimumSize: const Size(0, 32),
@@ -610,7 +787,10 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                   onPressed: _isLoadingFollow ? null : _toggleFollow,
                   child: Text(
                     _isFollowing ? 'Following' : 'Follow',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -715,7 +895,10 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
   Widget build(BuildContext context) {
     final post = _post;
     final colors = Theme.of(context).colorScheme;
-    final imageCount = post.imagePaths.isEmpty ? 1 : post.imagePaths.length;
+    // A YouTube, Facebook or Instagram post (without the seller's own copy
+    // of the video) plays in that site's own player, under the top bar:
+    // nothing may sit on top of those players.
+    final embed = _playback == null ? embedFor(post) : null;
     final description = post.description.trim().isEmpty
         ? 'The seller has not added a description for this property yet.'
         : post.description.trim();
@@ -737,225 +920,270 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
       (PropertyIconHelper.ageIcon, 'Posted', post.age),
     ];
 
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            expandedHeight: 400,
-            backgroundColor: colors.surface,
-            surfaceTintColor: Colors.transparent,
-            leading: Padding(
-              padding: const EdgeInsets.all(7),
-              child: _circleAction(
-                tooltip: 'Back',
-                icon: Icons.arrow_back_rounded,
-                onPressed: () => Navigator.maybePop(context),
+    return PopScope(
+      // Closing: stop the video now, not after the screen has slid away.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _playback?.leave();
+      },
+      child: Scaffold(
+        body: CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              expandedHeight: embed == null ? _headerHeight : null,
+              backgroundColor: colors.surface,
+              surfaceTintColor: Colors.transparent,
+              leading: Padding(
+                padding: const EdgeInsets.all(7),
+                child: _circleAction(
+                  tooltip: 'Back',
+                  icon: Icons.arrow_back_rounded,
+                  onPressed: () => Navigator.maybePop(context),
+                ),
               ),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: _circleAction(
+                    tooltip: 'Share listing',
+                    icon: Icons.ios_share_rounded,
+                    assetPath: 'assets/share.png',
+                    assetColor: Colors.white,
+                    onPressed: () => showSharePostModalSheet(context, _post),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: _circleAction(
+                    tooltip: 'Report listing',
+                    icon: Icons.flag_rounded,
+                    assetPath: 'assets/report.png',
+                    assetColor: const Color(0xFFFF5252),
+                    color: const Color(0xFFFF5252),
+                    onPressed: () => showReportPostModal(context, _post),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 9, top: 7, bottom: 7),
+                  child: _circleAction(
+                    tooltip: widget.isSaved
+                        ? 'Remove saved property'
+                        : 'Save property',
+                    icon: widget.isSaved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: widget.isSaved
+                        ? const Color(0xFFE3C98F)
+                        : Colors.white,
+                    onPressed: widget.onToggleSaved,
+                  ),
+                ),
+              ],
+              flexibleSpace: embed == null
+                  ? FlexibleSpaceBar(background: _gallery())
+                  : null,
             ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: _circleAction(
-                  tooltip: 'Copy listing details',
-                  icon: Icons.ios_share_rounded,
-                  assetPath: 'assets/copy.png',
-                  assetColor: Colors.white,
-                  onPressed: _copyListingSummary,
+            if (embed != null)
+              SliverToBoxAdapter(
+                child: EmbedPlayer(
+                  embed: embed,
+                  cover: listingPhoto(post),
+                  fallback: _galleryPlaceholder(),
+                  onOpenOriginal: _openSocialLink,
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: _circleAction(
-                  tooltip: 'Report listing',
-                  icon: Icons.flag_outlined,
-                  assetPath: 'assets/report.png',
-                  assetColor: const Color(0xFFFF5252),
-                  color: const Color(0xFFFF5252),
-                  onPressed: () => showReportPostModal(context, _post),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(right: 9, top: 7, bottom: 7),
-                child: _circleAction(
-                  tooltip: widget.isSaved
-                      ? 'Remove saved property'
-                      : 'Save property',
-                  icon: widget.isSaved
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                  color: widget.isSaved
-                      ? const Color(0xFFE3C98F)
-                      : Colors.white,
-                  onPressed: widget.onToggleSaved,
-                ),
-              ),
-            ],
-            flexibleSpace: FlexibleSpaceBar(background: _gallery(imageCount)),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (post.isSold) _tag('Sold', const Color(0xFFD32F2F)),
-                      if (post.isRented) _tag('Rented', const Color(0xFFE67E22)),
-                      if (post.isExpired) _tag('Expired', colors.onSurfaceVariant),
-                      _tag(post.type, colors.secondary),
-                      _tag(post.deal, colors.primary),
-                      if (post.video) _tag('Video listing', colors.primary),
-                    ],
-                  ),
-                  if (_isMine && !post.isRemoved && _unavailable) _ownerNotice(colors),
-                  const SizedBox(height: 15),
-                  Text(
-                    _price,
-                    style: TextStyle(
-                      color: plotPostTextAccent(context, colors.secondary),
-                      fontSize: 25,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -.6,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    post.title,
-                    style: TextStyle(
-                      color: colors.onSurface,
-                      fontSize: 21,
-                      height: 1.25,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -.45,
-                    ),
-                  ),
-                  const SizedBox(height: 11),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        color: colors.onSurfaceVariant,
-                        size: 19,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          _location,
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 13,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 25),
-                  _sectionTitle('Property overview'),
-                  const SizedBox(height: 12),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: 3.2,
-                    children: [
-                      for (final spec in specs)
-                        _specification(spec.$1, spec.$2, spec.$3),
-                    ],
-                  ),
-                  const SizedBox(height: 27),
-                  _sectionTitle('About this property'),
-                  const SizedBox(height: 10),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      color: colors.onSurfaceVariant,
-                      fontSize: 13,
-                      height: 1.65,
-                    ),
-                  ),
-                  const SizedBox(height: 27),
-                  _sectionTitle('Seller information'),
-                  const SizedBox(height: 12),
-                  _sellerCard(),
-                  if (_hasSocialLink) ...[
-                    const SizedBox(height: 27),
-                    _sectionTitle('Original ${post.platform} post'),
-                    const SizedBox(height: 6),
-                    Text(
-                      post.socialUrl.trim(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        Expanded(
-                          child: FilledButton.tonalIcon(
-                            onPressed: _openSocialLink,
-                            icon: const Icon(
-                              Icons.open_in_new_rounded,
-                              size: 18,
-                            ),
-                            label: Text('Open on ${post.platform}'),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(48),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                          ),
+                        if (post.isSold) _tag('Sold', const Color(0xFFD32F2F)),
+                        if (post.isRented)
+                          _tag('Rented', const Color(0xFFE67E22)),
+                        if (post.isExpired)
+                          _tag('Expired', colors.onSurfaceVariant),
+                        _tag(post.type, colors.secondary),
+                        _tag(post.deal, colors.primary),
+                        if (post.video) _tag('Video listing', colors.primary),
+                      ],
+                    ),
+                    if (_isMine && !post.isRemoved && _unavailable)
+                      _ownerNotice(colors),
+                    const SizedBox(height: 15),
+                    Text(
+                      _price,
+                      style: TextStyle(
+                        color: plotPostTextAccent(context, colors.secondary),
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.6,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      post.title,
+                      style: TextStyle(
+                        color: colors.onSurface,
+                        fontSize: 21,
+                        height: 1.25,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.45,
+                      ),
+                    ),
+                    const SizedBox(height: 11),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          color: colors.onSurfaceVariant,
+                          size: 19,
                         ),
-                        const SizedBox(width: 10),
-                        IconButton.outlined(
-                          tooltip: 'Copy link',
-                          onPressed: () => _copy(
-                            post.socialUrl.trim(),
-                            'Original post link copied.',
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            _location,
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 13,
+                              height: 1.35,
+                            ),
                           ),
-                          icon: const Icon(Icons.copy_rounded, size: 18),
                         ),
                       ],
                     ),
+                    const SizedBox(height: 25),
+                    _sectionTitle('Property overview'),
+                    const SizedBox(height: 12),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 3.2,
+                      children: [
+                        for (final spec in specs)
+                          _specification(spec.$1, spec.$2, spec.$3),
+                      ],
+                    ),
+                    const SizedBox(height: 27),
+                    _sectionTitle('About this property'),
+                    const SizedBox(height: 10),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 13,
+                        height: 1.65,
+                      ),
+                    ),
+                    const SizedBox(height: 27),
+                    _sectionTitle('Seller information'),
+                    const SizedBox(height: 12),
+                    _sellerCard(),
+                    if (_hasSocialLink) ...[
+                      const SizedBox(height: 27),
+                      _sectionTitle('Original ${post.platform} post'),
+                      const SizedBox(height: 6),
+                      Text(
+                        post.socialUrl.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: _openSocialLink,
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                size: 18,
+                              ),
+                              label: Text('Open on ${post.platform}'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          IconButton.outlined(
+                            tooltip: 'Copy link',
+                            onPressed: () => _copy(
+                              post.socialUrl.trim(),
+                              'Original post link copied.',
+                            ),
+                            icon: const Icon(Icons.copy_rounded, size: 18),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border(top: BorderSide(color: colors.outlineVariant)),
-          ),
-          child: Row(
-            children: [
-              if (_hasPhone || _post.phoneNeedsLogin) ...[
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border(top: BorderSide(color: colors.outlineVariant)),
+            ),
+            child: Row(
+              children: [
+                if (_hasPhone || _post.phoneNeedsLogin) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      // Guests log in first, then the call starts.
+                      onPressed: _hasPhone
+                          ? _callSeller
+                          : () => _unlockPhone(thenCall: true),
+                      icon: const Icon(Icons.call_outlined, size: 19),
+                      label: const Text('Call'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
-                  child: OutlinedButton.icon(
-                    // Guests log in first, then the call starts.
-                    onPressed: _hasPhone
-                        ? _callSeller
-                        : () => _unlockPhone(thenCall: true),
-                    icon: const Icon(Icons.call_outlined, size: 19),
-                    label: const Text('Call'),
-                    style: OutlinedButton.styleFrom(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    // Sold, rented and expired listings take no new inquiries.
+                    onPressed: _unavailable ? null : widget.onShowInterest,
+                    icon: const Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 19,
+                    ),
+                    label: Text(
+                      _unavailable ? 'No longer available' : 'Show interest',
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
                       minimumSize: const Size.fromHeight(52),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15),
@@ -963,26 +1191,8 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
               ],
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  // Sold, rented and expired listings take no new inquiries.
-                  onPressed: _unavailable ? null : widget.onShowInterest,
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-                  label: Text(_unavailable ? 'No longer available' : 'Show interest'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    minimumSize: const Size.fromHeight(52),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

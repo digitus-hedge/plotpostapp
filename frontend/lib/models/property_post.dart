@@ -34,6 +34,10 @@ class PropertyPost {
     this.expiresAt,
     this.isExpired = false,
     this.createdAt,
+    this.videoPublicId = '',
+    this.videoUrl = '',
+    this.videoPoster = '',
+    this.videoDuration,
   });
 
   final String platform, seller, age, title, type, deal;
@@ -77,6 +81,17 @@ class PropertyPost {
 
   /// When it was posted. Null for posts the server sent no date for.
   final DateTime? createdAt;
+
+  /// A video uploaded to PlotPost (not a link): its Cloudinary name, the MP4
+  /// to play, its cover picture and its length in seconds. Empty (or null)
+  /// when there's none.
+  final String videoPublicId;
+  final String videoUrl;
+  final String videoPoster;
+  final double? videoDuration;
+
+  /// The post has its own video file that PlotPost can play.
+  bool get hasUploadedVideo => videoUrl.isNotEmpty;
 
   /// Posted in the last 24 hours (the "New" label on cards).
   bool get isNew {
@@ -148,10 +163,13 @@ class PropertyPost {
           : ((json['likes'] is List) ? (json['likes'] as List).length : 0),
       commentsCount: json['commentsCount'] is num
           ? (json['commentsCount'] as num).toInt()
-          : ((json['comments'] is List) ? (json['comments'] as List).length : 0),
+          : ((json['comments'] is List)
+                ? (json['comments'] as List).length
+                : 0),
       isLiked: json['isLiked'] == true,
       sellerUserId:
-          idOf(user) ?? (json['user'] is String ? json['user'] as String : null),
+          idOf(user) ??
+          (json['user'] is String ? json['user'] as String : null),
       isRemoved: (json['removedAt']?.toString() ?? '').isNotEmpty,
       removedReason: _text(json['removedReason'], ''),
       hasPhone:
@@ -159,9 +177,15 @@ class PropertyPost {
           (json['sellerPhone']?.toString().trim() ?? '').isNotEmpty,
       phoneHidden: json['phoneHidden'] == true,
       status: _text(json['status'], 'active'),
-      expiresAt: DateTime.tryParse(json['expiresAt']?.toString() ?? '')?.toLocal(),
+      expiresAt: DateTime.tryParse(json['expiresAt']?.toString() ?? '')
+          ?.toLocal(),
       isExpired: json['isExpired'] == true,
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '')?.toLocal(),
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '')
+          ?.toLocal(),
+      videoPublicId: json['videoPublicId']?.toString() ?? '',
+      videoUrl: json['videoUrl']?.toString() ?? '',
+      videoPoster: json['videoPoster']?.toString() ?? '',
+      videoDuration: (json['videoDuration'] as num?)?.toDouble(),
     );
   }
 

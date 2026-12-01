@@ -79,35 +79,55 @@ class _FilterScreenState extends State<FilterScreen> {
     'Other', // the server's name for "anywhere else"
   ];
   static const List<String> _deals = ['Any', 'For sale', 'For rent'];
-  static const List<String> _propertyTypes = ['Plot', 'House', 'Villa', 'Flat', 'Commercial'];
+  static const List<String> _propertyTypes = [
+    'Plot',
+    'House',
+    'Villa',
+    'Flat',
+    'Commercial',
+  ];
   static const List<int> _bedroomChoices = [0, 1, 2, 3, 4];
 
   @override
   void initState() {
     super.initState();
-    _platform = _platforms.contains(widget.initialPlatform) ? widget.initialPlatform : 'All';
+    _platform = _platforms.contains(widget.initialPlatform)
+        ? widget.initialPlatform
+        : 'All';
     _deal = widget.initialDeal;
     _types = Set<String>.from(widget.initialTypes);
     _locality = widget.initialLocality;
     _district = keralaLocalities.keys.firstWhere(
-      (district) => _locality == allOf(district) || keralaLocalities[district]!.contains(_locality),
+      (district) =>
+          _locality == allOf(district) ||
+          keralaLocalities[district]!.contains(_locality),
       orElse: () => defaultDistrict,
     );
-    if (_locality != allOf(_district) && !keralaLocalities[_district]!.contains(_locality)) {
+    if (_locality != allOf(_district) &&
+        !keralaLocalities[_district]!.contains(_locality)) {
       _locality = allOf(_district);
     }
     // Older saved ranges (from ₹5 L) still fit the new slider.
-    final start = widget.initialPriceRange.start.clamp(FilterScreen.anyPrice.start, FilterScreen.anyPrice.end);
-    final end = widget.initialPriceRange.end.clamp(start, FilterScreen.anyPrice.end);
+    final start = widget.initialPriceRange.start.clamp(
+      FilterScreen.anyPrice.start,
+      FilterScreen.anyPrice.end,
+    );
+    final end = widget.initialPriceRange.end.clamp(
+      start,
+      FilterScreen.anyPrice.end,
+    );
     _priceRange = RangeValues(start.toDouble(), end.toDouble());
-    if (widget.initialPriceRange.start <= 5 && widget.initialPriceRange.end >= 300) {
+    if (widget.initialPriceRange.start <= 5 &&
+        widget.initialPriceRange.end >= 300) {
       _priceRange = FilterScreen.anyPrice;
     }
     _videoOnly = widget.initialVideoOnly;
     _minBedrooms = widget.initialMinBedrooms;
     _areaUnit = widget.initialAreaUnit == 'sq ft' ? 'sq ft' : 'cents';
-    if (widget.initialMinArea != null) _minArea.text = plainNumber(widget.initialMinArea!);
-    if (widget.initialMaxArea != null) _maxArea.text = plainNumber(widget.initialMaxArea!);
+    if (widget.initialMinArea != null)
+      _minArea.text = plainNumber(widget.initialMinArea!);
+    if (widget.initialMaxArea != null)
+      _maxArea.text = plainNumber(widget.initialMaxArea!);
     _recount(now: true);
   }
 
@@ -149,7 +169,9 @@ class _FilterScreenState extends State<FilterScreen> {
 
   String? get _areaProblem {
     final min = _sizeOf(_minArea), max = _sizeOf(_maxArea);
-    return min != null && max != null && min > max ? 'Max is smaller than min' : null;
+    return min != null && max != null && min > max
+        ? 'Max is smaller than min'
+        : null;
   }
 
   /// Cents <-> sq ft, converting what's typed so it means the same size.
@@ -173,8 +195,11 @@ class _FilterScreenState extends State<FilterScreen> {
   String get _sizeNote {
     final min = _sizeOf(_minArea), max = _sizeOf(_maxArea);
     if (min == null && max == null) return 'Any size';
-    if (min != null && max != null) return '${plainNumber(min)} – ${plainNumber(max)} $_areaUnit';
-    return min != null ? 'From ${plainNumber(min)} $_areaUnit' : 'Up to ${plainNumber(max!)} $_areaUnit';
+    if (min != null && max != null)
+      return '${plainNumber(min)} – ${plainNumber(max)} $_areaUnit';
+    return min != null
+        ? 'From ${plainNumber(min)} $_areaUnit'
+        : 'Up to ${plainNumber(max!)} $_areaUnit';
   }
 
   String get _buttonText {
@@ -201,18 +226,18 @@ class _FilterScreenState extends State<FilterScreen> {
   }
 
   Map<String, dynamic> get _values => <String, dynamic>{
-      'platform': _platform,
-      'deal': _deal,
-      'types': _types,
-      'district': _district,
-      'locality': _locality,
-      'priceRange': _priceRange,
-      'videoOnly': _videoOnly,
-      'minBedrooms': _minBedrooms,
-      'minArea': _sizeOf(_minArea),
-      'maxArea': _sizeOf(_maxArea),
-      'areaUnit': _areaUnit,
-    };
+    'platform': _platform,
+    'deal': _deal,
+    'types': _types,
+    'district': _district,
+    'locality': _locality,
+    'priceRange': _priceRange,
+    'videoOnly': _videoOnly,
+    'minBedrooms': _minBedrooms,
+    'minArea': _sizeOf(_minArea),
+    'maxArea': _sizeOf(_maxArea),
+    'areaUnit': _areaUnit,
+  };
 
   void _applyFilters() {
     if (_areaProblem != null) return;
@@ -258,7 +283,10 @@ class _FilterScreenState extends State<FilterScreen> {
           icon: Icon(Icons.close_rounded, color: colors.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Filters', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Filters',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+        ),
         actions: [
           TextButton(
             onPressed: _resetFilters,
@@ -304,7 +332,9 @@ class _FilterScreenState extends State<FilterScreen> {
           DropdownButtonFormField<String>(
             value: _district,
             isExpanded: true,
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.map_outlined, size: 20)),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.map_outlined, size: 20),
+            ),
             items: [
               for (final district in keralaLocalities.keys)
                 DropdownMenuItem(value: district, child: Text(district)),
@@ -339,7 +369,10 @@ class _FilterScreenState extends State<FilterScreen> {
               min: FilterScreen.anyPrice.start,
               max: FilterScreen.anyPrice.end,
               divisions: 60,
-              labels: RangeLabels(_lakhs(_priceRange.start), _lakhs(_priceRange.end)),
+              labels: RangeLabels(
+                _lakhs(_priceRange.start),
+                _lakhs(_priceRange.end),
+              ),
               semanticFormatterCallback: (value) => _lakhs(value),
               onChanged: (values) => _update(() => _priceRange = values),
             ),
@@ -347,9 +380,21 @@ class _FilterScreenState extends State<FilterScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 children: [
-                  Text('₹0', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                  Text(
+                    '₹0',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                   const Spacer(),
-                  Text('₹3 Cr+', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+                  Text(
+                    '₹3 Cr+',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -375,9 +420,17 @@ class _FilterScreenState extends State<FilterScreen> {
               Expanded(child: _sizeField(_minArea, 'Min size')),
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
-                child: Text('to', style: TextStyle(fontSize: 14, color: colors.onSurfaceVariant)),
+                child: Text(
+                  'to',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
               ),
-              Expanded(child: _sizeField(_maxArea, 'Max size', error: _areaProblem)),
+              Expanded(
+                child: _sizeField(_maxArea, 'Max size', error: _areaProblem),
+              ),
             ],
           ),
           Padding(
@@ -412,12 +465,20 @@ class _FilterScreenState extends State<FilterScreen> {
             child: SwitchListTile(
               value: _videoOnly,
               onChanged: (value) => _update(() => _videoOnly = value),
-              title: const Text('Videos only', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+              title: const Text(
+                'Videos only',
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+              ),
               subtitle: Text(
                 'Video tours from YouTube, Instagram and Facebook',
-                style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: colors.onSurfaceVariant,
+                ),
               ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
 
@@ -458,11 +519,17 @@ class _FilterScreenState extends State<FilterScreen> {
   }
 
   /// Min or max size: numbers with up to two decimals.
-  Widget _sizeField(TextEditingController controller, String hint, {String? error}) {
+  Widget _sizeField(
+    TextEditingController controller,
+    String hint, {
+    String? error,
+  }) {
     return TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?'))],
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?')),
+      ],
       textInputAction: TextInputAction.done,
       onChanged: (_) => _update(() {}),
       decoration: InputDecoration(
@@ -481,7 +548,14 @@ class _FilterScreenState extends State<FilterScreen> {
       padding: const EdgeInsets.only(top: 22, bottom: 10),
       child: Row(
         children: [
-          Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: colors.onSurface)),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
+            ),
+          ),
           const Spacer(),
           if (note != null)
             Text(
@@ -521,7 +595,9 @@ class _FilterScreenState extends State<FilterScreen> {
                 : (dark ? const Color(0xFF1A1A1A) : colors.surface),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: selected ? colors.primary : (dark ? const Color(0x14FFFFFF) : colors.outline),
+              color: selected
+                  ? colors.primary
+                  : (dark ? const Color(0x14FFFFFF) : colors.outline),
             ),
           ),
           child: Text(
@@ -540,7 +616,11 @@ class _FilterScreenState extends State<FilterScreen> {
   }
 
   /// Side-by-side options where exactly one is picked.
-  Widget _segmented(List<(String, String)> options, String value, ValueChanged<String> onChanged) {
+  Widget _segmented(
+    List<(String, String)> options,
+    String value,
+    ValueChanged<String> onChanged,
+  ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
@@ -549,7 +629,9 @@ class _FilterScreenState extends State<FilterScreen> {
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF1A1A1A) : const Color(0xFFEFEAE3),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: dark ? const Color(0x14FFFFFF) : Colors.transparent),
+        border: Border.all(
+          color: dark ? const Color(0x14FFFFFF) : Colors.transparent,
+        ),
       ),
       child: Row(
         children: [
@@ -576,8 +658,12 @@ class _FilterScreenState extends State<FilterScreen> {
                       label,
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: value == option ? FontWeight.w600 : FontWeight.w500,
-                        color: value == option ? colors.onSurface : colors.onSurfaceVariant,
+                        fontWeight: value == option
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: value == option
+                            ? colors.onSurface
+                            : colors.onSurfaceVariant,
                       ),
                     ),
                   ),

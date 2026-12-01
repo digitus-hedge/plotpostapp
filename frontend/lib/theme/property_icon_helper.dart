@@ -4,10 +4,7 @@ import 'package:flutter/material.dart';
 /// deal categories, amenities, social actions, custom image icons, and listing platforms.
 class PropertyIconHelper {
   /// Returns custom Image.asset for comment icon (`assets/comment.png`)
-  static Widget commentImageAsset({
-    double size = 22,
-    Color? color,
-  }) {
+  static Widget commentImageAsset({double size = 22, Color? color}) {
     return Image.asset(
       'assets/comment.png',
       width: size,
@@ -18,10 +15,7 @@ class PropertyIconHelper {
   }
 
   /// Returns custom Image.asset for share icon (`assets/share.png`)
-  static Widget shareImageAsset({
-    double size = 22,
-    Color? color,
-  }) {
+  static Widget shareImageAsset({double size = 22, Color? color}) {
     return Image.asset(
       'assets/share.png',
       width: size,
@@ -32,10 +26,7 @@ class PropertyIconHelper {
   }
 
   /// Returns custom Image.asset for copy icon (`assets/copy.png`)
-  static Widget copyImageAsset({
-    double size = 22,
-    Color? color,
-  }) {
+  static Widget copyImageAsset({double size = 22, Color? color}) {
     return Image.asset(
       'assets/copy.png',
       width: size,
@@ -45,22 +36,37 @@ class PropertyIconHelper {
     );
   }
 
+  /// WhatsApp's logo, in its own green (`assets/whatsapp.png`).
+  static Widget whatsappImageAsset({double size = 22}) {
+    return Image.asset(
+      'assets/whatsapp.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+  }
+
   /// Returns the most accurate icon for a given property type (Plot, Villa, Flat, House, Commercial).
   static IconData getPropertyTypeIcon(String? type) {
-    if (type == null || type.trim().isEmpty) return Icons.real_estate_agent_rounded;
+    if (type == null || type.trim().isEmpty)
+      return Icons.real_estate_agent_rounded;
     final normalized = type.trim().toLowerCase();
 
     if (normalized.contains('plot') || normalized.contains('land')) {
       return Icons.landscape_rounded;
     } else if (normalized.contains('villa')) {
       return Icons.villa_rounded;
-    } else if (normalized.contains('flat') || normalized.contains('apartment')) {
+    } else if (normalized.contains('flat') ||
+        normalized.contains('apartment')) {
       return Icons.apartment_rounded;
     } else if (normalized.contains('house') || normalized.contains('home')) {
       return Icons.cottage_rounded;
-    } else if (normalized.contains('commercial') || normalized.contains('office') || normalized.contains('shop')) {
+    } else if (normalized.contains('commercial') ||
+        normalized.contains('office') ||
+        normalized.contains('shop')) {
       return Icons.storefront_rounded;
-    } else if (normalized.contains('warehouse') || normalized.contains('godown')) {
+    } else if (normalized.contains('warehouse') ||
+        normalized.contains('godown')) {
       return Icons.warehouse_rounded;
     }
     return Icons.home_work_rounded;

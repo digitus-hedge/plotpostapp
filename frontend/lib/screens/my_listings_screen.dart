@@ -69,8 +69,12 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         : await ApiService.setPostStatus(id, action);
     if (!mounted) return;
     setState(() => _busy.remove(id));
-    _snack(result['message']?.toString() ??
-        (result['success'] == true ? 'Saved.' : 'Could not update. Please try again.'));
+    _snack(
+      result['message']?.toString() ??
+          (result['success'] == true
+              ? 'Saved.'
+              : 'Could not update. Please try again.'),
+    );
     if (result['success'] == true) await _reload();
   }
 
@@ -95,15 +99,27 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     if (post.isRented) return ('Rented', rented);
     if (post.isExpired) return ('Expired', theme.colorScheme.onSurfaceVariant);
     final days = post.daysLeft;
-    if (days == null) return ('Live', plotPostTextAccent(context, theme.colorScheme.primary));
+    if (days == null)
+      return ('Live', plotPostTextAccent(context, theme.colorScheme.primary));
     if (days <= 3) {
-      return (days == 0 ? 'Expires today' : 'Expires in $days ${days == 1 ? 'day' : 'days'}', rented);
+      return (
+        days == 0
+            ? 'Expires today'
+            : 'Expires in $days ${days == 1 ? 'day' : 'days'}',
+        rented,
+      );
     }
-    return ('Live · $days days left', plotPostTextAccent(context, theme.colorScheme.primary));
+    return (
+      'Live · $days days left',
+      plotPostTextAccent(context, theme.colorScheme.primary),
+    );
   }
 
   bool _canRenew(PropertyPost post) =>
-      !post.isRemoved && !post.isSold && !post.isRented && (post.isExpired || (post.daysLeft ?? 99) <= 7);
+      !post.isRemoved &&
+      !post.isSold &&
+      !post.isRented &&
+      (post.isExpired || (post.daysLeft ?? 99) <= 7);
 
   void _openCreatePost() {
     Navigator.of(context).push(
@@ -118,7 +134,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   Future<void> _openEdit(PropertyPost post) async {
     final saved = await Navigator.of(context).push<PropertyPost>(
       MaterialPageRoute(
-        builder: (_) => EditPostScreen(post: post, onPublish: widget.onPublishPost),
+        builder: (_) =>
+            EditPostScreen(post: post, onPublish: widget.onPublishPost),
       ),
     );
     if (saved == null || !mounted) return;
@@ -171,7 +188,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final filters = ['All', 'Live', 'Expired', 'Sold / rented', 'For sale', 'For rent'];
+    final filters = [
+      'All',
+      'Live',
+      'Expired',
+      'Sold / rented',
+      'For sale',
+      'For rent',
+    ];
 
     final filtered = _posts.where((post) {
       switch (_activeFilter) {
@@ -360,7 +384,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                             errorBuilder: (_, _, _) => Container(
                               color: post.color,
                               child: Icon(
-                                PropertyIconHelper.getPropertyTypeIcon(post.type),
+                                PropertyIconHelper.getPropertyTypeIcon(
+                                  post.type,
+                                ),
                                 color: Colors.white,
                                 size: 28,
                               ),
@@ -370,7 +396,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                             child: Icon(
                               post.video
                                   ? Icons.play_circle_fill_rounded
-                                  : PropertyIconHelper.getPropertyTypeIcon(post.type),
+                                  : PropertyIconHelper.getPropertyTypeIcon(
+                                      post.type,
+                                    ),
                               color: Colors.white,
                               size: 32,
                             ),
@@ -430,7 +458,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                           ),
                         ),
                       ],
-                      if (!post.isRemoved && (post.isExpired || post.isSold || post.isRented)) ...[
+                      if (!post.isRemoved &&
+                          (post.isExpired || post.isSold || post.isRented)) ...[
                         const SizedBox(height: 4),
                         Text(
                           post.isExpired
@@ -509,7 +538,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 ),
                 if (_canRenew(post))
                   TextButton.icon(
-                    onPressed: _busy.contains(post.id) ? null : () => _change(post, 'renew'),
+                    onPressed: _busy.contains(post.id)
+                        ? null
+                        : () => _change(post, 'renew'),
                     icon: const Icon(Icons.autorenew_rounded, size: 16),
                     label: const Text('Renew'),
                     style: TextButton.styleFrom(
@@ -558,9 +589,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                               const PopupMenuItem(
                                 value: 'active',
                                 child: ListTile(
-                                  leading: Icon(Icons.check_circle_outline_rounded),
+                                  leading: Icon(
+                                    Icons.check_circle_outline_rounded,
+                                  ),
                                   title: Text('Mark as active'),
-                                  subtitle: Text('Shows in the feed for 90 days'),
+                                  subtitle: Text(
+                                    'Shows in the feed for 90 days',
+                                  ),
                                   contentPadding: EdgeInsets.zero,
                                 ),
                               ),
@@ -570,7 +605,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                                 child: ListTile(
                                   leading: Icon(Icons.autorenew_rounded),
                                   title: Text('Renew'),
-                                  subtitle: Text('Show it for 90 days from today'),
+                                  subtitle: Text(
+                                    'Show it for 90 days from today',
+                                  ),
                                   contentPadding: EdgeInsets.zero,
                                 ),
                               ),

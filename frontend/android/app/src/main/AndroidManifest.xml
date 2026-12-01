@@ -1,6 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app talks to the PlotPost server (release builds need this
+         here; the debug manifest only covers debug builds). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "Use current GPS location" in Browse: the area is enough, so only
+         approximate location is asked for. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
-        android:label="plotpost"
+        android:label="PlotPost"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

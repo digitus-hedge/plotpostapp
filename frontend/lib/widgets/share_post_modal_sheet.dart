@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../models/property_post.dart';
+import '../services/api_service.dart';
 import '../theme/property_icon_helper.dart';
+import 'property_image.dart';
 
 void showSharePostModalSheet(BuildContext context, PropertyPost post) {
   showModalBottomSheet<void>(
@@ -22,16 +27,17 @@ class SharePostModalSheet extends StatefulWidget {
 
 class _SharePostModalSheetState extends State<SharePostModalSheet> {
   final TextEditingController _searchController = TextEditingController();
-  final Set<String> _sentContacts = {};
+  final Set<String> _sentChatIds = {};
+  final Set<String> _sendingChatIds = {};
 
-  static const List<(String, String)> _contacts = [
-    ('Ravi Kumar', 'RK'),
-    ('Prime Plots Kerala', 'PP'),
-    ('Calicut Homes', 'CH'),
-    ('Green Acre Realty', 'GA'),
-    ('Home Tours Calicut', 'HT'),
-    ('Anil Kumar', 'AK'),
-  ];
+  List<Map<String, dynamic>> _chats = [];
+  bool _isLoadingChats = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChats();
+  }
 
   @override
   void dispose() {
@@ -39,29 +45,96 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
     super.dispose();
   }
 
-  void _sendToContact(String name) {
-    setState(() {
-      _sentContacts.add(name);
-    });
+  Future<void> _loadChats() async {
+    try {
+      final res = await ApiService.getChats();
+      if (res['success'] == true && res['chats'] is List) {
+        if (mounted) {
+          setState(() {
+            _chats = List<Map<String, dynamic>>.from(res['chats']);
+            _isLoadingChats = false;
+          });
+        }
+        return;
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _isLoadingChats = false);
+    }
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.send_rounded, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Text('Listing sent to $name.'),
-          ],
+  String _buildShareText() {
+    final post = widget.post;
+    final title = post.title.isNotEmpty ? post.title : 'Property Listing';
+    final price = post.price.isNotEmpty ? 'Price: ${post.price}' : '';
+    final location = post.location.isNotEmpty ? 'Location: ${post.location}' : '';
+    final link = post.socialUrl.isNotEmpty
+        ? post.socialUrl
+        : 'https://plotpost.hedge-group.com/';
+
+    final details = [title, price, location, link]
+        .where((s) => s.isNotEmpty)
+        .join('\n');
+
+    return 'Check out this property on PlotPost:\n\n$details';
+  }
+
+  Future<void> _sendToChat(Map<String, dynamic> chat) async {
+    final chatId = (chat['_id'] ?? chat['id'])?.toString();
+    if (chatId == null || _sentChatIds.contains(chatId) || _sendingChatIds.contains(chatId)) return;
+
+    setState(() => _sendingChatIds.add(chatId));
+
+    final other = chat['other'] is Map<String, dynamic> ? chat['other'] as Map<String, dynamic> : {};
+    final recipientName = other['name']?.toString() ?? 'User';
+
+    try {
+      final res = await ApiService.sendChatMessage(
+        chatId,
+        _buildShareText(),
+        postId: widget.post.id,
+      );
+
+      if (res['success'] == true) {
+        if (mounted) {
+          setState(() {
+            _sendingChatIds.remove(chatId);
+            _sentChatIds.add(chatId);
+          });
+        }
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                  const SizedBox(width: 8),
+                  Text('Listing sent to $recipientName in Chat.'),
+                ],
+              ),
+              backgroundColor: const Color(0xFF1E40AF),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() => _sendingChatIds.remove(chatId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not send to $recipientName. Please try again.'),
+          backgroundColor: Colors.red.shade700,
         ),
-        backgroundColor: const Color(0xFF1E40AF),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+    }
   }
 
   void _copyLink() {
-    final post = widget.post;
-    final text = '${post.title}\nPrice: ${post.price}\nLocation: ${post.location}';
+    final text = _buildShareText();
     Clipboard.setData(ClipboardData(text: text));
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -70,12 +143,32 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
           children: [
             Icon(Icons.link_rounded, color: Colors.white, size: 18),
             SizedBox(width: 8),
-            Text('Property link copied to clipboard.'),
+            Text('Property details & link copied to clipboard.'),
           ],
         ),
         backgroundColor: Color(0xFF1E40AF),
       ),
     );
+  }
+
+  void _shareNative() {
+    Navigator.pop(context);
+    final text = _buildShareText();
+    Share.share(text, subject: widget.post.title);
+  }
+
+  Future<void> _shareWhatsApp() async {
+    Navigator.pop(context);
+    final text = _buildShareText();
+    final url = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
+    try {
+      final success = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!success) {
+        Share.share(text, subject: widget.post.title);
+      }
+    } catch (_) {
+      Share.share(text, subject: widget.post.title);
+    }
   }
 
   @override
@@ -84,8 +177,10 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
     final isDark = theme.brightness == Brightness.dark;
 
     final query = _searchController.text.trim().toLowerCase();
-    final filteredContacts = _contacts.where((c) {
-      return query.isEmpty || c.$1.toLowerCase().contains(query);
+    final filteredChats = _chats.where((chat) {
+      final other = chat['other'] is Map<String, dynamic> ? chat['other'] as Map<String, dynamic> : {};
+      final name = (other['name'] ?? '').toString().toLowerCase();
+      return query.isEmpty || name.contains(query);
     }).toList();
 
     return Container(
@@ -103,7 +198,9 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
               width: 38,
               height: 4.5,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF383E4C) : const Color(0xFFD0D7DE),
+                color: isDark
+                    ? const Color(0xFF383E4C)
+                    : const Color(0xFFD0D7DE),
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -114,7 +211,7 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
               controller: _searchController,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Search people to send to...',
+                hintText: 'Search in-app chat contacts...',
                 hintStyle: TextStyle(
                   fontSize: 13,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -125,7 +222,9 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 filled: true,
-                fillColor: isDark ? const Color(0xFF222630) : const Color(0xFFF6F8FA),
+                fillColor: isDark
+                    ? const Color(0xFF222630)
+                    : const Color(0xFFF6F8FA),
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -137,70 +236,96 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
             const SizedBox(height: 16),
 
             // Horizontal Recent Quick Send Avatars
-            SizedBox(
-              height: 78,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: _contacts.map((c) {
-                  final isSent = _sentContacts.contains(c.$1);
-                  return GestureDetector(
-                    onTap: () => _sendToContact(c.$1),
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 14),
-                      width: 62,
-                      child: Column(
-                        children: [
-                          Stack(
-                            children: [
-                              CircleAvatar(
-                                radius: 22,
-                                backgroundColor: theme.colorScheme.primary,
-                                child: Text(
-                                  c.$2,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: theme.colorScheme.onPrimary,
-                                  ),
+            if (_isLoadingChats)
+              const SizedBox(
+                height: 78,
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (_chats.isEmpty)
+              Container(
+                height: 78,
+                alignment: Alignment.center,
+                child: Text(
+                  'No in-app chats yet. Share via WhatsApp or system share!',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 78,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: filteredChats.map((chat) {
+                    final chatId = (chat['_id'] ?? chat['id'])?.toString() ?? '';
+                    final other = chat['other'] is Map<String, dynamic> ? chat['other'] as Map<String, dynamic> : {};
+                    final name = (other['name'] ?? 'User').toString();
+                    final photo = (other['profileImage'] ?? '').toString();
+                    final isSent = _sentChatIds.contains(chatId);
+                    final isSending = _sendingChatIds.contains(chatId);
+
+                    return GestureDetector(
+                      onTap: () => _sendToChat(chat),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 14),
+                        width: 62,
+                        child: Column(
+                          children: [
+                            Stack(
+                              children: [
+                                CircleAvatar(
+                                  radius: 22,
+                                  backgroundColor: theme.colorScheme.primaryContainer,
+                                  child: photo.isNotEmpty
+                                      ? ClipOval(child: PropertyImage(path: photo, width: 44, height: 44))
+                                      : Text(
+                                          name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            color: theme.colorScheme.onPrimaryContainer,
+                                          ),
+                                        ),
                                 ),
-                              ),
-                              if (isSent)
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(2),
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF1E40AF),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.check_rounded,
-                                      size: 10,
-                                      color: Colors.white,
+                                if (isSent)
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF1E40AF),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.check_rounded,
+                                        size: 10,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            c.$1.split(' ').first,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
+                              ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 5),
+                            Text(
+                              name.split(' ').first,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
 
             const SizedBox(height: 12),
             const Divider(height: 1),
@@ -208,90 +333,145 @@ class _SharePostModalSheetState extends State<SharePostModalSheet> {
 
             // Contact List for Direct Send
             Expanded(
-              child: ListView.builder(
-                itemCount: filteredContacts.length,
-                itemBuilder: (context, index) {
-                  final contact = filteredContacts[index];
-                  final isSent = _sentContacts.contains(contact.$1);
+              child: _isLoadingChats
+                  ? const Center(child: CircularProgressIndicator())
+                  : filteredChats.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No matching chat contacts found.',
+                            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: filteredChats.length,
+                          itemBuilder: (context, index) {
+                            final chat = filteredChats[index];
+                            final chatId = (chat['_id'] ?? chat['id'])?.toString() ?? '';
+                            final other = chat['other'] is Map<String, dynamic> ? chat['other'] as Map<String, dynamic> : {};
+                            final name = (other['name'] ?? 'PlotPost User').toString();
+                            final photo = (other['profileImage'] ?? '').toString();
+                            final isSent = _sentChatIds.contains(chatId);
+                            final isSending = _sendingChatIds.contains(chatId);
 
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: theme.colorScheme.secondaryContainer,
-                      child: Text(
-                        contact.$2,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.onSecondaryContainer,
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: CircleAvatar(
+                                radius: 20,
+                                backgroundColor: theme.colorScheme.secondaryContainer,
+                                child: photo.isNotEmpty
+                                    ? ClipOval(child: PropertyImage(path: photo, width: 40, height: 40))
+                                    : Text(
+                                        name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: theme.colorScheme.onSecondaryContainer,
+                                        ),
+                                      ),
+                              ),
+                              title: Text(
+                                name,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              trailing: SizedBox(
+                                height: 32,
+                                width: 72,
+                                child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(0, 32),
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: isSent
+                                        ? isDark
+                                            ? const Color(0xFF2E3834)
+                                            : const Color(0xFFE0EAE5)
+                                        : theme.colorScheme.primary,
+                                    foregroundColor: isSent
+                                        ? theme.colorScheme.onSurfaceVariant
+                                        : theme.colorScheme.onPrimary,
+                                  ),
+                                  onPressed: isSending ? null : () => _sendToChat(chat),
+                                  child: isSending
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : Text(
+                                          isSent ? 'Sent' : 'Send',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ),
-                    ),
-                    title: Text(
-                      contact.$1,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                    trailing: SizedBox(
-                      height: 32,
-                      width: 72,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: isSent
-                              ? isDark
-                                  ? const Color(0xFF2E3834)
-                                  : const Color(0xFFE0EAE5)
-                              : theme.colorScheme.primary,
-                          foregroundColor: isSent
-                              ? theme.colorScheme.onSurfaceVariant
-                              : theme.colorScheme.onPrimary,
-                        ),
-                        onPressed: () => _sendToContact(contact.$1),
-                        child: Text(
-                          isSent ? 'Sent' : 'Send',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
             ),
 
             const Divider(height: 1),
             const SizedBox(height: 10),
 
-            // Quick Actions: Copy Link, Share
+            // Quick Actions: Copy Link, WhatsApp Share, System Share
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _copyLink,
-                    icon: PropertyIconHelper.copyImageAsset(
-                      size: 18,
-                      color: theme.colorScheme.onSurface,
+                OutlinedButton.icon(
+                  onPressed: _copyLink,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    label: const Text('Copy Link'),
                   ),
+                  icon: PropertyIconHelper.copyImageAsset(
+                    size: 18,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  label: const Text('Copy'),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: () {
-                      _copyLink();
-                    },
+                    onPressed: _shareWhatsApp,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(
+                        0xFF25D366,
+                      ).withValues(alpha: 0.12),
+                      foregroundColor: const Color(0xFF128C3E),
+                      elevation: 0,
+                      minimumSize: const Size(0, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    icon: PropertyIconHelper.whatsappImageAsset(size: 20),
+                    label: const Text('WhatsApp'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _shareNative,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                     icon: PropertyIconHelper.shareImageAsset(
                       size: 18,
                       color: Colors.white,
                     ),
-                    label: const Text('Share Listing'),
+                    label: const Text('Share'),
                   ),
                 ),
               ],

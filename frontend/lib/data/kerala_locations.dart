@@ -46,12 +46,7 @@ const Map<String, List<String>> keralaLocalities = {
     'Ayyanthole',
     'Chalakkudy',
   ],
-  'Wayanad': [
-    'Kalpetta',
-    'Sulthan Bathery',
-    'Mananthavady',
-    'Meppadi',
-  ],
+  'Wayanad': ['Kalpetta', 'Sulthan Bathery', 'Mananthavady', 'Meppadi'],
 };
 
 const String defaultDistrict = 'Kozhikode';
@@ -62,7 +57,8 @@ String allOf(String district) => 'All $district';
 /// The district an area belongs to, or null.
 String? districtOf(String locality) {
   for (final entry in keralaLocalities.entries) {
-    if (entry.key == locality || entry.value.contains(locality)) return entry.key;
+    if (entry.key == locality || entry.value.contains(locality))
+      return entry.key;
   }
   return null;
 }

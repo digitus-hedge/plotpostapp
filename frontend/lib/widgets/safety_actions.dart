@@ -6,12 +6,36 @@ import 'login_prompt.dart';
 /// Reasons for reporting a comment or a person, word for word as the server
 /// expects them (models/Report.js PERSON_REPORT_REASONS).
 const List<(String, String, IconData)> personReportReasons = [
-  ('Spam or scam', 'Fake offers, asking for advance money', Icons.report_gmailerrorred_rounded),
-  ('Harassment or bullying', 'Threats, insults or repeated unwanted messages', Icons.front_hand_outlined),
-  ('Hate speech or offensive language', 'Abuse about religion, caste, gender or similar', Icons.record_voice_over_outlined),
-  ('Sexual or inappropriate content', 'Sexual messages, photos or links', Icons.no_adult_content_outlined),
-  ('Pretending to be someone else', 'Fake agent, fake owner or a copied profile', Icons.person_off_outlined),
-  ('Other reason', 'Anything else that breaks the rules', Icons.more_horiz_rounded),
+  (
+    'Spam or scam',
+    'Fake offers, asking for advance money',
+    Icons.report_gmailerrorred_rounded,
+  ),
+  (
+    'Harassment or bullying',
+    'Threats, insults or repeated unwanted messages',
+    Icons.front_hand_outlined,
+  ),
+  (
+    'Hate speech or offensive language',
+    'Abuse about religion, caste, gender or similar',
+    Icons.record_voice_over_outlined,
+  ),
+  (
+    'Sexual or inappropriate content',
+    'Sexual messages, photos or links',
+    Icons.no_adult_content_outlined,
+  ),
+  (
+    'Pretending to be someone else',
+    'Fake agent, fake owner or a copied profile',
+    Icons.person_off_outlined,
+  ),
+  (
+    'Other reason',
+    'Anything else that breaks the rules',
+    Icons.more_horiz_rounded,
+  ),
 ];
 
 void _snack(BuildContext context, String text) {
@@ -65,7 +89,9 @@ Future<bool> blockPerson(
   _snack(
     context,
     result['message']?.toString() ??
-        (result['success'] == true ? 'Blocked.' : 'Could not block. Please try again.'),
+        (result['success'] == true
+            ? 'Blocked.'
+            : 'Could not block. Please try again.'),
   );
   return result['success'] == true;
 }
@@ -82,7 +108,8 @@ Future<bool> unblockPerson(
     context,
     result['success'] == true
         ? '$name unblocked.'
-        : (result['message']?.toString() ?? 'Could not unblock. Please try again.'),
+        : (result['message']?.toString() ??
+              'Could not unblock. Please try again.'),
   );
   return result['success'] == true;
 }
@@ -128,12 +155,14 @@ Future<void> _openReportSheet(
   required String title,
   required String subtitle,
   required String doneText,
-  required Future<Map<String, dynamic>> Function(String reason, String details) send,
+  required Future<Map<String, dynamic>> Function(String reason, String details)
+  send,
 }) async {
   final loggedIn = await ensureLoggedIn(
     context,
     title: 'Log in to report',
-    message: 'Reports come from PlotPost accounts so we can review them properly.',
+    message:
+        'Reports come from PlotPost accounts so we can review them properly.',
   );
   if (!loggedIn || !context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
@@ -159,7 +188,8 @@ class _ReportSheet extends StatefulWidget {
 
   final String title;
   final String subtitle;
-  final Future<Map<String, dynamic>> Function(String reason, String details) send;
+  final Future<Map<String, dynamic>> Function(String reason, String details)
+  send;
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
@@ -192,7 +222,9 @@ class _ReportSheetState extends State<_ReportSheet> {
     }
     setState(() {
       _sending = false;
-      _error = result['message']?.toString() ?? 'Could not send the report. Please try again.';
+      _error =
+          result['message']?.toString() ??
+          'Could not send the report. Please try again.';
     });
   }
 
@@ -242,11 +274,19 @@ class _ReportSheetState extends State<_ReportSheet> {
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
-                  subtitle: Text(reason.$2, style: const TextStyle(fontSize: 11.5)),
+                  subtitle: Text(
+                    reason.$2,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
                   trailing: selected
-                      ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          color: theme.colorScheme.primary,
+                        )
                       : null,
-                  onTap: _sending ? null : () => setState(() => _reason = reason.$1),
+                  onTap: _sending
+                      ? null
+                      : () => setState(() => _reason = reason.$1),
                 );
               }),
               if (_reason != null) ...[

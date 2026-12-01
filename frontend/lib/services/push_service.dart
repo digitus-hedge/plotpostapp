@@ -99,7 +99,8 @@ class PushService {
   Future<void> signOut() async {
     if (!_ready) return;
     try {
-      final token = _registeredToken ?? await FirebaseMessaging.instance.getToken();
+      final token =
+          _registeredToken ?? await FirebaseMessaging.instance.getToken();
       if (token != null) await ApiService.removePushDevice(token);
     } catch (_) {
       // Logging out must never fail because of this.
@@ -130,7 +131,10 @@ class PushService {
         SnackBar(
           content: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis),
           duration: const Duration(seconds: 6),
-          action: SnackBarAction(label: 'View', onPressed: () => _open(message)),
+          action: SnackBarAction(
+            label: 'View',
+            onPressed: () => _open(message),
+          ),
         ),
       );
   }
@@ -161,7 +165,9 @@ class PushService {
         ),
       );
     } else if (type == 'enquiry') {
-      navigator.push(MaterialPageRoute(builder: (_) => const InquiriesScreen()));
+      navigator.push(
+        MaterialPageRoute(builder: (_) => const InquiriesScreen()),
+      );
     } else if (type == 'follow') {
       final userId = data['userId']?.toString() ?? '';
       if (userId.isNotEmpty) openSellerProfile(context, userId: userId);
