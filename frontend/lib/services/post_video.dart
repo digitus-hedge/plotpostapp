@@ -217,9 +217,13 @@ class PostVideo extends ChangeNotifier {
         }
         return _fail("The video couldn't be uploaded. Please try again.");
       }
-      if (body['public_id']?.toString() != name) {
+      final returnedId = body['public_id']?.toString() ?? '';
+      if (returnedId.isEmpty) {
         return _fail("The video couldn't be uploaded. Please try again.");
       }
+      // Whatever id Cloudinary actually stored (with dynamic folders it has
+      // no "plotpost/videos/" prefix, so the ticket's name may not exist).
+      _publicId = returnedId;
       final length = (body['duration'] as num?)?.toDouble();
       if (length != null) seconds = length;
       if ((seconds ?? 0) > maxSeconds + 0.5) {
@@ -227,7 +231,6 @@ class PostVideo extends ChangeNotifier {
           'This video is ${clock(seconds!)} long. Videos can be up to $maxSeconds seconds.',
         );
       }
-      _publicId = name;
       _update(status: PostVideoStatus.ready, progress: 1);
     } on TimeoutException {
       if (!_disposed)

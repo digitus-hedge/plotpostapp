@@ -74,6 +74,39 @@ const oneImage = (req, res, next) => {
   });
 };
 
+// Videos for POST /api/upload/video (the fallback when the app can't send
+// the file straight to Cloudinary). 100 MB, the Cloudinary free-plan limit.
+const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+const videoUpload = multer({
+  storage,
+  limits: { fileSize: VIDEO_MAX_BYTES, files: 1, fields: 10, fieldSize: 100 * 1024 },
+  fileFilter: (req, file, callback) => {
+    // Some phones send videos as application/octet-stream; Cloudinary
+    // rejects anything that isn't really a video.
+    if (file.mimetype.startsWith("video/") || file.mimetype === "application/octet-stream") {
+      return callback(null, true);
+    }
+    callback(new Error("Only video files (MP4, MOV, WEBM...) are allowed."));
+  },
+});
+
+// Reads the one file in field "video". Bad files get a 400 with the reason.
+const oneVideo = (req, res, next) => {
+  videoUpload.single("video")(req, res, (error) => {
+    if (error) {
+      const message =
+        error.code === "LIMIT_FILE_SIZE"
+          ? "That video is too large (100 MB at most)."
+          : error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE"
+            ? "Send one video at a time."
+            : error.message;
+      return res.status(400).json({ success: false, message });
+    }
+    next();
+  });
+};
+
 module.exports = upload;
 module.exports.oneImage = oneImage;
+module.exports.oneVideo = oneVideo;
 module.exports.looksLikePhoto = looksLikePhoto;

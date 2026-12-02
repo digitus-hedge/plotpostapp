@@ -49,15 +49,18 @@ const posterUrl = (publicId) => `${deliveryBase()}/${POSTER}/${publicId}.jpg`;
 // exactly as signed: Cloudinary refuses the upload if anything is changed.
 const uploadTicket = (userId, now = Date.now()) => {
   ensureConfigured();
+  const folderName = FOLDER; // "plotpost/videos"
+  const fileId = `${userId}_${crypto.randomBytes(8).toString("hex")}`;
   const signed = {
-    public_id: `${ownerPrefix(userId)}${crypto.randomBytes(8).toString("hex")}`,
+    folder: folderName,
+    public_id: fileId,
     timestamp: String(Math.floor(now / 1000)),
   };
   const signature = cloudinary.utils.api_sign_request(signed, config.cloudinary.apiSecret);
   return {
     uploadUrl: `https://api.cloudinary.com/v1_1/${config.cloudinary.cloudName}/video/upload`,
     fields: { ...signed, api_key: config.cloudinary.apiKey, signature },
-    publicId: signed.public_id,
+    publicId: `${folderName}/${fileId}`,
     maxSeconds: MAX_SECONDS,
     maxBytes: MAX_BYTES,
   };
