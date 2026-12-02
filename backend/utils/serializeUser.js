@@ -3,9 +3,10 @@
 const serializeUser = (user) => {
   if (!user) return null;
   const settings = user.settings || {};
+  const uid = user.id || user._id;
   return {
-    id: user._id,
-    _id: user._id,
+    id: uid,
+    _id: uid,
     name: user.name,
     email: user.email,
     phone: user.phone || "",
@@ -30,9 +31,10 @@ const serializeUser = (user) => {
 const serializePublicUser = (user) => {
   if (!user) return null;
   const showPhone = user.settings?.showPhoneNumber !== false;
+  const uid = user.id || user._id;
   return {
-    id: user._id,
-    _id: user._id,
+    id: uid,
+    _id: uid,
     name: user.name,
     profileImage: user.profileImage || "",
     bio: user.bio || "",

@@ -84,7 +84,7 @@ const uploadAvatar = handleUpload(
 // post as videoPublicId. See services/videoService.js.
 const videoUploadTicket = (req, res, next) => {
   try {
-    const ticket = videoService.uploadTicket(req.user._id);
+    const ticket = videoService.uploadTicket(req.user.id || req.user._id);
     return res.status(200).json({ success: true, ticket });
   } catch (error) {
     return next(error);

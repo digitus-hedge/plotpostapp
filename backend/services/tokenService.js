@@ -11,7 +11,7 @@ const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex"
 const REUSE_GRACE_MS = 10 * 1000;
 
 const signAccessToken = (user) =>
-  jwt.sign({ id: String(user._id), role: user.role || "user", type: "access" }, config.jwtSecret, {
+  jwt.sign({ id: String(user.id || user._id), role: user.role || "user", type: "access" }, config.jwtSecret, {
     expiresIn: config.accessTokenTtl,
     algorithm: "HS256",
   });
@@ -37,7 +37,7 @@ const accessTokenSeconds = () => {
 const createRefreshToken = async (user, req) => {
   const raw = crypto.randomBytes(48).toString("base64url");
   await RefreshToken.create({
-    user: user._id,
+    userId: user.id || user._id,
     tokenHash: sha256(raw),
     expiresAt: new Date(Date.now() + config.refreshTokenDays * 24 * 60 * 60 * 1000),
     userAgent: String(req?.get?.("user-agent") || "").slice(0, 200),

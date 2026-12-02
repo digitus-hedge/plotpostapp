@@ -59,7 +59,7 @@ const enquiryLimiter = socialEnabled()
         req.user
           ? parseInt(process.env.RATE_LIMIT_ENQUIRY_MAX || "10", 10)
           : parseInt(process.env.RATE_LIMIT_ENQUIRY_GUEST_MAX || "5", 10),
-      keyGenerator: (req) => (req.user ? `user:${req.user._id}` : `ip:${ipKeyGenerator(req.ip)}`),
+      keyGenerator: (req) => (req.user ? `user:${req.user.id || req.user._id}` : `ip:${ipKeyGenerator(req.ip)}`),
       standardHeaders: "draft-8",
       legacyHeaders: false,
       message: {
@@ -90,7 +90,7 @@ const emailCodeLimiter = enabled()
   ? rateLimit({
       windowMs: minutes(60),
       limit: num("RATE_LIMIT_EMAIL_CODE_MAX", 5),
-      keyGenerator: (req) => (req.user ? `user:${req.user._id}` : emailKey(req)),
+      keyGenerator: (req) => (req.user ? `user:${req.user.id || req.user._id}` : emailKey(req)),
       standardHeaders: "draft-8",
       legacyHeaders: false,
       message: {
