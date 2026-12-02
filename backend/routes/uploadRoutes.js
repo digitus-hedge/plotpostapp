@@ -4,12 +4,15 @@ const router = express.Router();
 
 const { protect } = require("../middleware/authMiddleware");
 const { requireVerifiedEmail } = require("../middleware/emailVerified");
-const { oneImage } = require("../middleware/uploadMiddleware");
+const { oneImage, oneVideo } = require("../middleware/uploadMiddleware");
 const { uploadLimiter } = require("../middleware/rateLimiter");
-const { uploadImage, uploadAvatar, videoUploadTicket } = require("../controllers/uploadController");
+const { uploadImage, uploadAvatar, videoUploadTicket, uploadVideo } = require("../controllers/uploadController");
 
 // Property photo
 router.post("/", protect, uploadLimiter, oneImage, uploadImage);
+
+// Property video direct upload
+router.post("/video", protect, uploadLimiter, oneVideo, uploadVideo);
 
 // Profile photo
 router.post("/avatar", protect, uploadLimiter, oneImage, uploadAvatar);

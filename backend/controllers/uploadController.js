@@ -100,4 +100,52 @@ const avatarUpload = (onUploaded) =>
     onUploaded
   );
 
-module.exports = { uploadImage, uploadAvatar, avatarUpload, videoUploadTicket };
+// Sends one video to Cloudinary as H.264 MP4 format.
+const sendVideoToCloudinary = (buffer, folder) =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder, resource_type: "video", format: "mp4" },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result);
+      }
+    );
+    stream.end(buffer);
+  });
+
+// POST /api/upload/video (multipart field "video")
+const uploadVideo = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a video file.",
+      });
+    }
+
+    if (!cloudinaryConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: "Video uploads aren't set up on the server yet.",
+      });
+    }
+
+    const result = await sendVideoToCloudinary(req.file.buffer, "plotpost/videos");
+
+    return res.status(200).json({
+      success: true,
+      message: "Video uploaded successfully.",
+      videoUrl: result.secure_url,
+      imageUrl: result.secure_url,
+      publicId: result.public_id,
+    });
+  } catch (error) {
+    console.error("Video upload error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Video upload failed. Please try again.",
+    });
+  }
+};
+
+module.exports = { uploadImage, uploadAvatar, avatarUpload, videoUploadTicket, uploadVideo };

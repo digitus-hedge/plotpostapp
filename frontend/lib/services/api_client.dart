@@ -171,6 +171,30 @@ class ApiClient {
     return _execute(build, auth: auth, timeout: const Duration(seconds: 60));
   }
 
+  /// Uploads one video as multipart field "video".
+  static Future<ApiResponse> uploadVideo(
+    String path,
+    XFile video, {
+    bool auth = true,
+  }) async {
+    final bytes = await video.readAsBytes();
+    final mime = _videoMimeType(video);
+    Future<http.BaseRequest> build() async {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'video',
+          bytes,
+          filename: video.name.isNotEmpty ? video.name : 'video.mp4',
+          contentType: MediaType.parse(mime),
+        ),
+      );
+      return request;
+    }
+
+    return _execute(build, auth: auth, timeout: const Duration(minutes: 5));
+  }
+
   static Uri _uri(String path) =>
       Uri.parse('$baseUrl${path.startsWith('/') ? path : '/$path'}');
 
@@ -331,5 +355,15 @@ class ApiClient {
     if (name.endsWith('.png')) return 'image/png';
     if (name.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';
+  }
+
+  static String _videoMimeType(XFile video) {
+    final mimeType = video.mimeType;
+    if (mimeType != null && mimeType.startsWith('video/')) return mimeType;
+    final name = video.name.toLowerCase();
+    if (name.endsWith('.mov')) return 'video/quicktime';
+    if (name.endsWith('.webm')) return 'video/webm';
+    if (name.endsWith('.3gp')) return 'video/3gpp';
+    return 'video/mp4';
   }
 }

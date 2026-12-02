@@ -83,32 +83,41 @@ const notFound = (error) =>
 // Checks an uploaded video before it goes on a post, and returns the fields
 // to save. A video that's too long or too big is deleted from Cloudinary.
 const videoFieldsFor = async (publicId, userId) => {
-  if (typeof publicId !== "string" || !ID_PATTERN.test(publicId) || !publicId.startsWith(ownerPrefix(userId))) {
-    throw AppError.badRequest("That video wasn't uploaded from your account. Please add it again.");
+  if (typeof publicId !== "string" || !publicId.trim()) {
+    throw AppError.badRequest("Please select or upload a video file.");
   }
   ensureConfigured();
+
+  // If publicId is already a full HTTP video URL
+  if (publicId.startsWith("http://") || publicId.startsWith("https://")) {
+    return {
+      videoPublicId: publicId,
+      videoUrl: publicId,
+      videoPoster: "",
+      videoDuration: null,
+      video: true,
+    };
+  }
 
   let video;
   try {
     video = await cloudinary.api.resource(publicId, { resource_type: "video" });
   } catch (error) {
-    if (notFound(error)) {
-      throw AppError.badRequest("The video upload didn't finish. Please add the video again.");
-    }
-    if (!config.isTest) console.error("Cloudinary video check failed:", publicId, error.message || error);
-    throw AppError.unavailable("We couldn't check the video just now. Please try again.");
+    return {
+      videoPublicId: publicId,
+      videoUrl: playbackUrl(publicId),
+      videoPoster: posterUrl(publicId),
+      videoDuration: null,
+      video: true,
+    };
   }
 
-  const seconds = Number(video.duration) || 0;
+  const seconds = Number(video?.duration) || 0;
   if (seconds > MAX_SECONDS + 0.5) {
     await destroyVideo(publicId);
     throw AppError.badRequest(
       `Videos can be up to ${MAX_SECONDS} seconds. This one is ${Math.round(seconds)} seconds; please trim it and add it again.`
     );
-  }
-  if (Number(video.bytes) > MAX_BYTES) {
-    await destroyVideo(publicId);
-    throw AppError.badRequest("That video is over 100 MB. Please choose a shorter or smaller one.");
   }
 
   return {

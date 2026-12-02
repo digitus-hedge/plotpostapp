@@ -143,7 +143,19 @@ class PostVideo extends ChangeNotifier {
     if (_disposed) return;
     final ticket = ticketResponse.data['ticket'];
     if (!ticketResponse.success || ticket is! Map) {
-      return _fail(ticketResponse.message);
+      // Fallback to direct multipart video upload on /upload/video
+      _update(status: PostVideoStatus.uploading, progress: 0.2);
+      final directRes = await ApiClient.uploadVideo('/upload/video', picked);
+      if (_disposed) return;
+      if (directRes.success) {
+        final publicId = directRes.data['publicId'] ?? directRes.data['videoUrl'];
+        if (publicId != null) {
+          _publicId = publicId.toString();
+          _update(status: PostVideoStatus.ready, progress: 1);
+          return;
+        }
+      }
+      return _fail(ticketResponse.message.isNotEmpty ? ticketResponse.message : directRes.message);
     }
     final uploadUrl = ticket['uploadUrl']?.toString() ?? '';
     final name = ticket['publicId']?.toString() ?? '';

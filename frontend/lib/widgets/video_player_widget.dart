@@ -52,6 +52,18 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     return YoutubePlayerController.convertUrlToId(trimmed);
   }
 
+  String _formatVideoUrl(String rawUrl) {
+    var url = rawUrl.trim();
+    if (url.contains('res.cloudinary.com') && url.contains('/video/upload/')) {
+      if (!url.toLowerCase().endsWith('.mp4') &&
+          !url.toLowerCase().endsWith('.mov') &&
+          !url.toLowerCase().endsWith('.webm')) {
+        url = '$url.mp4';
+      }
+    }
+    return url;
+  }
+
   Future<void> _initializePlayer() async {
     setState(() {
       _isInitializing = true;
@@ -59,7 +71,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     });
 
     try {
-      final url = widget.videoUrl.trim();
+      final url = _formatVideoUrl(widget.videoUrl);
       final youtubeId = _extractYoutubeId(url);
 
       if (youtubeId != null && youtubeId.isNotEmpty) {

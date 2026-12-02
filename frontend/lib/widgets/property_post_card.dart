@@ -910,17 +910,6 @@ class _PropertyPostCardState extends State<PropertyPostCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_likeCount > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                plural(_likeCount, 'like', 'likes'),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
           // Price first: it's what people scan for.
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -959,26 +948,6 @@ class _PropertyPostCardState extends State<PropertyPostCard> {
                 const SizedBox(width: 8),
                 _photoBadge('New'),
               ],
-              const Spacer(),
-              TextButton(
-                onPressed: widget.onTap,
-                style: TextButton.styleFrom(
-                  foregroundColor: accent,
-                  minimumSize: const Size(44, 36),
-                  padding: const EdgeInsets.only(left: 10, right: 2),
-                  textStyle: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('View details'),
-                    Icon(Icons.chevron_right_rounded, size: 18),
-                  ],
-                ),
-              ),
             ],
           ),
           if (facts.isNotEmpty)
@@ -996,23 +965,29 @@ class _PropertyPostCardState extends State<PropertyPostCard> {
               padding: const EdgeInsets.only(top: 6),
               child: GestureDetector(
                 onTap: widget.onTap,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${post.seller} ',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      post.seller,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onSurface,
                       ),
-                      TextSpan(text: caption),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.35,
-                    color: colors.onSurface,
-                  ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.3,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1046,8 +1021,8 @@ class _PropertyPostCardState extends State<PropertyPostCard> {
                     ),
                   ),
                 ),
+                const Spacer(),
                 if (_hasOriginal) ...[
-                  const SizedBox(width: 10),
                   InkWell(
                     onTap: _openOriginal,
                     borderRadius: BorderRadius.circular(8),
@@ -1074,7 +1049,34 @@ class _PropertyPostCardState extends State<PropertyPostCard> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                 ],
+                InkWell(
+                  onTap: widget.onTap,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'VIEW DETAILS',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            letterSpacing: 0.3,
+                            fontWeight: FontWeight.w700,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(Icons.chevron_right_rounded, size: 14, color: accent),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

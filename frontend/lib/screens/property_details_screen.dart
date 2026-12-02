@@ -424,9 +424,9 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
   }
 
   Widget _galleryImage(int index) {
-    final directUrl = _post.socialUrl.isNotEmpty
-        ? _post.socialUrl
-        : (_post.videoUrl.isNotEmpty ? _post.videoUrl : '');
+    final directUrl = _post.videoUrl.isNotEmpty
+        ? _post.videoUrl
+        : (_post.socialUrl.isNotEmpty ? _post.socialUrl : '');
     if (_post.video && directUrl.isNotEmpty && _isVideoUrl(directUrl)) {
       return VideoPlayerWidget(videoUrl: directUrl);
     }
