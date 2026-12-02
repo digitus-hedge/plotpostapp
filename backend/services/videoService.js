@@ -52,9 +52,6 @@ const uploadTicket = (userId, now = Date.now()) => {
   const signed = {
     public_id: `${ownerPrefix(userId)}${crypto.randomBytes(8).toString("hex")}`,
     timestamp: String(Math.floor(now / 1000)),
-    eager: EAGER,
-    eager_async: "true",
-    allowed_formats: ALLOWED_FORMATS,
   };
   const signature = cloudinary.utils.api_sign_request(signed, config.cloudinary.apiSecret);
   return {

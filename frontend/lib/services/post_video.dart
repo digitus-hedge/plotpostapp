@@ -206,15 +206,16 @@ class PostVideo extends ChangeNotifier {
         final reason = body['error'] is Map
             ? (body['error']['message']?.toString() ?? '')
             : '';
-        if (kDebugMode && reason.isNotEmpty)
-          debugPrint('Cloudinary refused the video: $reason');
-        return _fail(
-          reason.toLowerCase().contains('file size')
-              ? 'This video is too big. Videos can be up to 100 MB.'
-              : reason.toLowerCase().contains('format')
-              ? "This kind of video file can't be used. Please choose an MP4 or MOV video."
-              : "The video couldn't be uploaded. Please try again.",
-        );
+        if (reason.isNotEmpty) {
+          return _fail(
+            reason.toLowerCase().contains('file size')
+                ? 'This video is too big. Videos can be up to 100 MB.'
+                : reason.toLowerCase().contains('format')
+                ? "This kind of video file can't be used. Please choose an MP4 or MOV video."
+                : 'Cloudinary upload error: $reason',
+          );
+        }
+        return _fail("The video couldn't be uploaded. Please try again.");
       }
       if (body['public_id']?.toString() != name) {
         return _fail("The video couldn't be uploaded. Please try again.");
