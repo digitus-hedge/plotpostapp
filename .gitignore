@@ -28,3 +28,9 @@ android/.gradle/
 # System files
 .DS_Store
 Thumbs.db
+
+# Logs & Backups
+coverage/
+logs/
+*.log
+backups/
