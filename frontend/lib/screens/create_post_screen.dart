@@ -275,16 +275,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         );
         if (single != null) picked = [single];
       }
-      if (picked.isNotEmpty && mounted) {
-        setState(() {
-          for (final image in picked) {
-            if (_images.length < 8) {
-              _images.add(image.path);
-              _photoFiles.add(image);
-            }
-          }
-        });
-      }
+      if (picked.isNotEmpty && mounted) _addPhotos(picked);
     } catch (error) {
       try {
         final single = await ImagePicker().pickImage(
@@ -293,14 +284,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           maxHeight: 1024,
           imageQuality: 70,
         );
-        if (single != null && mounted) {
-          setState(() {
-            if (_images.length < 8) {
-              _images.add(single.path);
-              _photoFiles.add(single);
-            }
-          });
-        }
+        if (single != null && mounted) _addPhotos([single]);
       } catch (_) {
         if (mounted) {
           _message('Could not open gallery. Please try again.');
@@ -308,6 +292,23 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       }
     } finally {
       if (mounted) setState(() => _isPicking = false);
+    }
+  }
+
+  static const int _maxPhotos = 8;
+
+  /// Adds picked photos up to the limit and says how many didn't fit.
+  void _addPhotos(List<XFile> picked) {
+    final room = (_maxPhotos - _images.length).clamp(0, picked.length);
+    final skipped = picked.length - room;
+    setState(() {
+      for (final image in picked.take(room)) {
+        _images.add(image.path);
+        _photoFiles.add(image);
+      }
+    });
+    if (skipped > 0) {
+      _message('Only $_maxPhotos photos allowed — $skipped skipped');
     }
   }
 
@@ -991,7 +992,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 Wrap(
                   spacing: 2,
                   children: [
-                    if (video.failed && video.file != null)
+                    if (video.canRetry && video.file != null)
                       TextButton(
                         onPressed: video.start,
                         child: const Text('Try again'),

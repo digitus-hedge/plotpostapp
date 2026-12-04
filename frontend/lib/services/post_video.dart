@@ -63,6 +63,11 @@ class PostVideo extends ChangeNotifier {
       _status == PostVideoStatus.uploading;
   bool get failed => _status == PostVideoStatus.failed;
 
+  /// False when trying the same file again can't help (too long, too big):
+  /// the seller has to pick another video.
+  bool get canRetry => failed && _canRetry;
+  bool _canRetry = true;
+
   /// The name to save on the post (only when ready).
   String? get publicId => isReady ? _publicId : null;
 
@@ -94,6 +99,7 @@ class PostVideo extends ChangeNotifier {
       if (size > maxBytes) {
         return _fail(
           'This video is ${megabytes(size)}. Videos can be up to 100 MB; please choose a shorter one.',
+          retryable: false,
         );
       }
       await _loadPreview(picked);
@@ -102,6 +108,7 @@ class PostVideo extends ChangeNotifier {
         return _fail(
           'This video is ${clock(length)} long. Videos can be up to $maxSeconds seconds; '
           'please trim it on your phone and add it again.',
+          retryable: false,
         );
       }
       await _upload(picked, size);
@@ -202,17 +209,24 @@ class PostVideo extends ChangeNotifier {
         if (decoded is Map<String, dynamic>) body = decoded;
       } catch (_) {}
 
-      if (response.statusCode != 200) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        // Cloudinary's own reason, for whoever is debugging (browser console
+        // / flutter logs). The seller gets a friendly message below.
+        debugPrint(
+          'Cloudinary video upload failed (${response.statusCode}): ${response.body}',
+        );
         final reason = body['error'] is Map
-            ? (body['error']['message']?.toString() ?? '')
+            ? (body['error']['message']?.toString() ?? '').toLowerCase()
             : '';
-        if (reason.isNotEmpty) {
+        if (reason.contains('file size')) {
           return _fail(
-            reason.toLowerCase().contains('file size')
-                ? 'This video is too big. Videos can be up to 100 MB.'
-                : reason.toLowerCase().contains('format')
-                ? "This kind of video file can't be used. Please choose an MP4 or MOV video."
-                : 'Cloudinary upload error: $reason',
+            'This video is too big. Videos can be up to 100 MB.',
+            retryable: false,
+          );
+        }
+        if (reason.contains('format')) {
+          return _fail(
+            "This kind of video file can't be used. Please choose an MP4 or MOV video.",
           );
         }
         return _fail("The video couldn't be uploaded. Please try again.");
@@ -229,6 +243,7 @@ class PostVideo extends ChangeNotifier {
       if ((seconds ?? 0) > maxSeconds + 0.5) {
         return _fail(
           'This video is ${clock(seconds!)} long. Videos can be up to $maxSeconds seconds.',
+          retryable: false,
         );
       }
       _update(status: PostVideoStatus.ready, progress: 1);
@@ -245,8 +260,10 @@ class PostVideo extends ChangeNotifier {
     }
   }
 
-  void _fail(String message) =>
-      _update(status: PostVideoStatus.failed, error: message);
+  void _fail(String message, {bool retryable = true}) {
+    _canRetry = retryable;
+    _update(status: PostVideoStatus.failed, error: message);
+  }
 
   void _update({
     PostVideoStatus? status,
